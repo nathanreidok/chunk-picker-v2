@@ -366,6 +366,7 @@ let markSubTasks = function(newValids, skill, challenge, val) {
 
 // Calculates all the possible challenges
 let calcChallenges = function(chunks, baseChunkData) {
+    
     let valids = {};
     let outputs = {};
     let outputObjects = {};

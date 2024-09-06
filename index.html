@@ -64,6 +64,7 @@
     <li onclick="switchQuestFilterContext('complete')">Show Completed</li>
     <li onclick="switchQuestFilterContext('incomplete')">Show In Progress</li>
     <li onclick="switchQuestFilterContext('unstarted')">Show Not Started</li>
+    <li onclick="switchQuestFilterContext('rollable')">Show Rollable</li>
   </ul>
   <div class='escape-hint'>Press escape to exit screenshot mode</div>
   <div class='test-hint'><b><i class="fas fa-exclamation-triangle"></i> Sandbox Mode <i class="fas fa-exclamation-triangle"></i></b><span class='subtext'>All changes made inside sandbox mode are temporary</span></div>
@@ -461,6 +462,24 @@
       </div>
     </div>
   </div>
+  <div id="myModal23_2" class="modal">
+    <img class='background-img-23' draggable="false" src='./Background-chunk.PNG' />
+    <div class='roll-quest-spinner'><i class="noscroll fas fa-spinner fa-spin"></i></div>
+    <div class="modal-content noscroll">
+      <div id="roll-quest-title" class="roll-quest-title noscroll">Rolling your next quest...</div>
+      <div id="roll-quest-data" class="roll-quest-data noscroll">
+        <div class='roll-quest-window-outer noscroll'>
+          <div class='roll-quest-window1 noscroll'></div>
+          <div class='roll-quest-window2 noscroll'><span class='quest-window-child1 noscroll'></span><span class='quest-window-child2 noscroll'></span><span class='quest-window-child3 noscroll'></span></div>
+          <div class='roll-quest-window3 noscroll'></div>
+          <div class='roll-quest-outer noscroll'></div>
+        </div>
+      </div>
+      <div id="roll-quest-footer" class="roll-quest-footer noscroll">
+        <button id='submit-roll-quest-button' class='modal-button noscroll' onclick='takeMeToQuestCanvas()'>Take me there!</button>
+      </div>
+    </div>
+  </div>
   <div id="myModal24" class="modal">
     <div class="modal-content noscroll">
       <div id="patch-notes-title" class="patch-notes-title noscroll">Patch Notes</div>
@@ -842,7 +861,10 @@
     </div>
   </div>
   <div class='menu' data-type="header">
-    <button class='pick' onclick="pickCanvas()">Pick Chunk</button>
+    <button class='pick-quest' onclick="pickQuestCanvas()">Pick Quest</button>
+    <button class='unlock-chunks' style="display: none;">Unlock Chunks</button>
+    <!-- <button class='lock-chunks' onclick="lockAllChunks()">Lock All Chunks</button> -->
+    <!-- <button class='pick' onclick="pickCanvas()">Pick Chunk</button> -->
     <button class='roll2' onclick="roll2Canvas()">Roll 2</button>
     <button class='unpick' onclick="unpickCanvas()">Unpick Chunk</button>
     <button class='center' onclick="centerCanvas()">Center on Unlocked</button>
