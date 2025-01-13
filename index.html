@@ -8,7 +8,7 @@
     gtag('js', new Date());
     gtag('config', 'G-N76CGCCD4N');
   </script>
-  <link rel="stylesheet" href="./index.css?v=6.4.3" />
+  <link rel="stylesheet" href="./index.css?v=6.5.20" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
   <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-easing/1.3/jquery.easing.min.js"></script>
@@ -42,12 +42,12 @@
 <span style="font-family: Roboto Condensed; visibility: hidden">Roboto Condensed</span>
 
 <img class='background-img' draggable='false' src='./Background-chunk.PNG' />
-<img id='mapImg' style="display:none" src='./osrs_world_map.png?v=6.4.3' />
+<img id='mapImg' style="display:none" src='./osrs_world_map.png?v=6.5.20' />
 
 <div class='loading'><div class='loading-inner'></div><div class='loading-hint-1'>Chunk Picker V2</div><div class='loading-hint-2'></div></div>
 
 <div class='body' data-role="page" ondragstart="() => {return false;}" ondrop="() => {return false;}">
-  <script src="./index.js?v=6.4.3"></script>
+  <script src="./index.js?v=6.5.20"></script>
   <ul class='active-context-menu'>
     <li onclick="switchActiveContext(event, 'backlog')">Backlog</li>
     <li onclick="switchActiveContext(event, 'backlog note')">Backlog Options</li>
@@ -289,7 +289,7 @@
       <i class="manual-close pic fas fa-times noscrollhard" onclick="closeSearch()"></i>
       <div id="searchchunks-title" class="searchchunks-title noscroll">Search within your chunks</div>
       <div id="searchchunks-subtitle" class="searchchunks-subtitle noscroll">Search for items, npcs, monsters, objects, and shops to see where you have access to each within your unlocked chunks. <span
-        class='help help2'>~<span class="tooltiptext">~food, ~boost, ~tool, ~warm, ~light, ~saradomin, ~zamorak, ~bandos, ~armadyl, ~zaros, ~agility, ~construction, ~cooking, ~crafting, ~farming, ~firemaking, ~fishing, ~fletching, ~herblore, ~hunter, ~mining, ~prayer, ~runecraft, ~slayer, ~smithing, ~thieving, ~woodcutting, ~items, ~monsters, ~npcs, ~objects, ~shops</span></span></div>
+        class='help2'>~<span class="tooltiptext">~food, ~boost, ~tool, ~warm, ~light, ~saradomin, ~zamorak, ~bandos, ~armadyl, ~zaros, ~agility, ~construction, ~cooking, ~crafting, ~farming, ~firemaking, ~fishing, ~fletching, ~herblore, ~hunter, ~mining, ~prayer, ~runecraft, ~slayer, ~smithing, ~thieving, ~woodcutting, ~items, ~monsters, ~npcs, ~objects, ~shops</span></span></div>
       <div id="searchchunks-searchcontainer" class="searchchunks-searchcontainer noscroll">
         <input type="text" placeholder="Search name..." id="searchChunks" class="noscrollhard"
           oninput="searchWithinChunks()" autocomplete="off" />
@@ -330,7 +330,7 @@
       <div id="searchdetails-title" class="searchdetails-title noscroll"></div>
       <div id="searchdetails-sorter" class="searchdetails-sorter noscroll">
         Sort by
-        <select id="searchdetails-sorter-dropdown"  onchange="searchDetailsSorterChange()">
+        <select id="searchdetails-sorter-dropdown" onchange="searchDetailsSorterChange()">
           <option value='Alphabetical'>Alphabetical</option>
           <option value='Droprate'>Droprate</option>
         </select>
@@ -664,6 +664,17 @@
     <div class="modal-content noscroll">
       <i class="manual-close pic fas fa-times noscrollhard" onclick="closeSlayerMasterInfo()"></i>
       <div id="slayermasterinfo-title" class="slayermasterinfo-title noscroll"></div>
+      <div id="slayermasterinfo-subtitle" class="slayermasterinfo-subtitle noscroll">
+        <span class="slayermasterinfo-question">What do the colors indicate? <i class="fas fa-question-circle"></i>
+          <span class="tooltiptext">
+            <div>Slayer Tasks in <span style="color:green">green</span> indicate a task that can be both assigned to you and is completable within your chunks.</div>
+            <hr />
+            <div>Slayer Tasks in <span style="color:yellow">yellow</span> indicate a task that can be assigned to you, but isn't completable within your chunks.</div>
+            <hr />
+            <div>Slayer Tasks in <span style="color:grey">grey</span> indicate a task that cannot be assigned to you yet.</div>
+          </span>
+        </span>
+      </div>
       <div id="slayermasterinfo-data" class="slayermasterinfo-data noscroll"></div>
     </div>
   </div>
@@ -709,7 +720,9 @@
       <i class="manual-close pic fas fa-times noscrollhard" onclick="closeClipboard()"></i>
       <div id="clipboard-title" class="clipboard-title noscroll">Copy to clipboard:</div>
       <div id="clipboard-data" class="clipboard-data noscroll"><button id='chunks-clipboard-button' class='modal-button' onclick='exportFunc("chunks")'>Chunks</button><button id='tasks-clipboard-button' class='modal-button' onclick='exportFunc("tasks")'>Tasks</button><button id='rules-clipboard-button' class='modal-button' onclick='exportFunc("rules")'>Rules</button></div>
-      <div id="clipboard-data-2" class="clipboard-data-2 noscroll"><button id='plugin-clipboard-button' class='modal-button' onclick='exportFunc("plugin")'>Chunk Tasks Plugin</button><a href="https://github.com/nathanreidok/chunk-tasks" target="_blank" ><i class="fas fa-info-circle" title="Visit the plugin on Github"></i></a></div>
+      <div id="clipboard-title2" class="clipboard-title noscroll">Other Actions:</div>
+      <div id="clipboard-data-2" class="clipboard-data-2 noscroll"><button id='plugin-clipboard-button' class='modal-button' onclick='exportFunc("plugin")'>Refresh Tasks</button><a href="https://github.com/nathanreidok/chunk-tasks" target="_blank" ><i class="fas fa-info-circle" title="Visit the plugin on Github"></i></a></div>
+      <div id="clipboard-data-3" class="clipboard-data-3 noscroll"><button id='assign-clipboard-button' class='modal-button' onclick='exportFunc("assign")'>Assign Numbers to Neighboring Chunks</button></div>
     </div>
   </div>
   <div id="myModal39" class="modal">
@@ -810,7 +823,7 @@
       <div id="usertasks-body" class="usertasks-body noscroll">
         <div id="usertasks-dropdown-container" class="usertasks-dropdown-container noscroll" onchange="userTasksSkillChange()"><div>Skill:</div><select id="usertasks-skill-dropdown"></select></div>
         <div id="usertasks-level-input" class="usertasks-level-input noscroll"><div>Skill Level:</div><input class='usertasks-input' onchange="userTasksLevelChange()" type="number" value="1" min="1" max="99" disabled /></div>
-        <div id="usertasks-name-input" class="usertasks-name-input noscroll"><div>Task Name:</div><input class='usertasks-input' oninput="userTasksNameChange()" placeholder='Task Name' /></div>
+        <div id="usertasks-name-input" class="usertasks-name-input noscroll"><div>Task Name:</div><input class='usertasks-input' oninput="userTasksNameChange()" placeholder='Task Name' autocomplete="off" /></div>
       </div>
       <div id="usertasks-data" class="usertasks-data noscroll"></div>
     </div>
@@ -959,36 +972,34 @@
           it!</span><i class="panel-close pic fas fa-times" onclick="hideChunkInfo()"></i></div>
       <div class='infoid'><b><span class='infoid-content'></span></b><i class="panel-close pic fas fa-times"
           onclick="hideChunkInfo()"></i></div>
-      <div id='infomonsters' class='accordion' onclick="toggleInfoPanel('monsters')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Monsters</span></div>
-      <div class="panel panel-monsters"></div>
-      <div id='infonpcs' class='accordion' onclick="toggleInfoPanel('npcs')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">NPCs</span></div>
-      <div class="panel panel-npcs"></div>
-      <div id='infospawns' class='accordion' onclick="toggleInfoPanel('spawns')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Item spawns</span></div>
-      <div class="panel panel-spawns"></div>
-      <div id='infoshops' class='accordion' onclick="toggleInfoPanel('shops')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Shops</span></div>
-      <div class="panel panel-shops"></div>
-      <div id='infofeatures' class='accordion' onclick="toggleInfoPanel('features')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Features</span></div>
-      <div class="panel panel-features"></div>
-      <div id='infoquests' class='accordion' onclick="toggleInfoPanel('quests')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Quest progression <span
-            class='help'>?<span class="tooltiptext">Quests in <b>bold</b> indicate the quest is started in this
-              chunk.</span></span></span></div>
-      <div class="panel panel-quests"></div>
-      <div id='infoclues' class='accordion' onclick="toggleInfoPanel('clues')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Clue steps</span></div>
-      <div class="panel panel-clues"></div>
-      <div id='infoconnections' class='accordion' onclick="toggleInfoPanel('connections')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Connected areas</span></div>
-      <div class="panel panel-connections"></div>
-      <div id='infochallenges' class='accordion' onclick="toggleInfoPanel('challenges')"><span class='exp'><i
-            class="acc pic fas fa-plus"></i></span><span class="accordion-title">Potential chunk
-          tasks <span class='expand' title='Expand' onclick='expandFutureChallenges(event)'><i class="fas fa-expand-alt"></i></span></div>
-      <div class="panel panel-challenges"></div>
+      <div id="chunkinfo-sidebar-container">
+        <div class="chunkinfo-sidebar-monsters" onclick="toggleInfoPanel('monsters')">Monsters</div>
+        <div class="chunkinfo-sidebar-npcs" onclick="toggleInfoPanel('npcs')">NPCs</div>
+        <div class="chunkinfo-sidebar-spawns" onclick="toggleInfoPanel('spawns')">Item spawns</div>
+        <div class="chunkinfo-sidebar-shops" onclick="toggleInfoPanel('shops')">Shops</div>
+        <div class="chunkinfo-sidebar-features" onclick="toggleInfoPanel('features')">Features</div>
+        <div class="chunkinfo-sidebar-quests" onclick="toggleInfoPanel('quests')">Quest progression</div>
+        <div class="chunkinfo-sidebar-clues" onclick="toggleInfoPanel('clues')">Clue steps</div>
+        <div class="chunkinfo-sidebar-connections" onclick="toggleInfoPanel('connections')">Connected areas</div>
+        <div class="chunkinfo-sidebar-challenges" onclick="toggleInfoPanel('challenges')">Possible tasks</div>
+      </div>
+      <div class="chunkinfo-divider">
+        <span class='sidebar-hide' title='Hide sidebar' onclick='hideSidebar()'><i class="fas fa-chevron-left"></i></span>
+        <span class='divider-title'></span>
+        <span class='help'>?<span class="tooltiptext">Quests in <b>bold</b> indicate the quest is started in this chunk.</span></span>
+        <span class='expand' title='Expand' onclick='expandFutureChallenges(event)'><i class="fas fa-expand-alt"></i></span>
+      </div>
+      <div id="chunkinfo-main-container">
+        <div class="panel panel-monsters visible"></div>
+        <div class="panel panel-npcs"></div>
+        <div class="panel panel-spawns"></div>
+        <div class="panel panel-shops"></div>
+        <div class="panel panel-features"></div>
+        <div class="panel panel-quests"></div>
+        <div class="panel panel-clues"></div>
+        <div class="panel panel-connections"></div>
+        <div class="panel panel-challenges"></div>
+      </div>
       <div class='infocontribute'><i>Information wrong or missing? Submit feedback <a
             href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link'
             target='_blank'><b>here</b></a>.</i></div>
@@ -1045,7 +1056,7 @@
       <div class='mobile-item noscroll open-manual-outer-container' onclick="openManualAddOuter()">Manually Add To My Chunks</div>
       <div class='mobile-item noscroll' onclick="showOverlays()">Show Overlays</div>
       <div class='mobile-item noscroll' onclick="enterMobileChunkMode()">Select Chunk for Action</div>
-      <div class='mobile-item noscroll' onclick="openClipboard()">Export to Clipboard</div>
+      <div class='mobile-item noscroll' onclick="openClipboard()">Miscellaneous Actions</div>
       <div class='mobile-item noscroll' onclick="showChunkHistory()">Chunk-roll History</div>
       <div class='mobile-item noscroll friendslist' onclick="openFriendsList()">Friends list</div>
       <div class='mobile-item noscroll' onclick="enableScreenshotMode()">Screenshot mode</div>
@@ -1055,7 +1066,7 @@
       <a href='https://www.patreon.com/bePatron?u=56906793' target='_blank'><div class='mobile-item noscroll'>Support me on Patreon<i class="external-link-icon fas fa-external-link-alt"></i></div></a>
       <a href='https://discord.gg/kXRgpxnBxu' target='_blank'><div class='mobile-item noscroll'>Join the Discord<i class="external-link-icon fas fa-external-link-alt"></i></div></a>
       <a href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link' target='_blank'><div class='mobile-item noscroll'>Report a Bug<i class="external-link-icon fas fa-external-link-alt"></i></div></a>
-      <a href='https://chunk-stats.web.app' target='_blank'><div class='mobile-item noscroll'>Chunk Stats<i class="external-link-icon fas fa-external-link-alt"></i></div></a>
+      <a href='https://wiseoldman.net/groups/5841' target='_blank'><div class='mobile-item noscroll'>WiseOldMan<i class="external-link-icon fas fa-external-link-alt"></i></div></a>
       <div class='mobile-item noscroll settingstoggle' onclick="showSettings()">Settings</div>
       <div class='mobile-item mobile-item-cancel noscroll' onclick="hideMobileMenu()">Cancel</div>
     </div>
@@ -1074,17 +1085,16 @@
     <canvas id="canvas" width=1000 height=500></canvas>
   </div>
   <div class='settings-menu'>
-    <div class='item highscoretoggle' onclick="highscoreFunc()">Opt-in to chunk stats<i class="pic fas fa-trophy"></i></div>
     <div class='item import' onclick="importFunc()">Import from URL<i class="pic fas fa-upload"></i></div>
-    <div class='item export' onclick="openClipboard()">Export to clipboard<i class="pic fas fa-download"></i></div>
+    <div class='item export' onclick="openClipboard()">Miscellaneous Actions<i class="pic fas fa-tools"></i></div>
     <a class='none' href='?change-password'>
       <div class='item'>Change Password<i class="pic fas fa-pen"></i></div>
     </a>
     <a href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link' target='_blank' onclick='settingsMenu()'>
       <div class='item dropdown-item-report-a-bug'>Report a Bug<i class="pic fas fa-bug"></i></div>
     </a>
-    <a href='https://chunk-stats.web.app' target='_blank' onclick='settingsMenu()'>
-      <div class='item dropdown-item-chunk-stats'>Chunk Stats<i class="pic fas fa-trophy"></i></div>
+    <a href='https://wiseoldman.net/groups/5841' target='_blank' onclick='settingsMenu()'>
+      <div class='item dropdown-item-wiseoldman'>WiseOldMan<i class="pic fas fa-trophy"></i></div>
     </a>
     <div class='item dropdown-item-map-notes' onclick="openChunkNotesModal(); settingsMenu();">Notes<i class="pic fas fa-sticky-note"></i></div>
     <div class='item dropdown-item-patch-notes' onclick="openPatchNotesModal(); settingsMenu();">Patch Notes<i class="pic fas fa-file-alt"></i></div>
@@ -1120,7 +1130,7 @@
     <img src="./world-blank.png" />
   </div>
   <div class='entry-home-login2-outer'>
-    <div class='entry-home3-login entry-home-login'><a href='https://chunk-stats.web.app' target='_blank'><div>Chunk Stats</div></a></div>
+    <div class='entry-home3-login entry-home-login'><a href='https://wiseoldman.net/groups/5841' target='_blank'><div>WiseOldMan</div></a></div>
   </div>
   <div class='entry-home-login-title-container'>
     <div class="entry-home-login-title">Chunk Picker V2</div>
@@ -1136,7 +1146,7 @@
     <div class='entry-home-outer'>
       <div class='entry-home1 entry-home' onclick='nextPage("create")'>Create a new map</div>
       <div class='entry-home2 entry-home' onclick='nextPage("mid")'>Enter your map ID</div>
-      <div class='entry-home3 entry-home'><a href='https://chunk-stats.web.app' target='_blank'><div>Chunk Stats</div></a></div>
+      <div class='entry-home3 entry-home'><a href='https://wiseoldman.net/groups/5841' target='_blank'><div>WiseOldMan</div></a></div>
     </div>
   </div>
 </div>
@@ -1969,6 +1979,42 @@
       <div class='patch-notes-section'>
         <h3>September 14, 2019</h3>
         The BETA of the brand new Chunk Picker website is up and running, please give it a go and let me know what I can fix or improve/change to make things better before release. Website: https://source-chunk.github.io/chunk-picker-v2/
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id='maps-menu' style="display:none">
+  <div id='page10' class='content10'>
+    <div>
+      <div class='title'>Maps List</div>
+      <input type="text" placeholder="Filter names/mapcodes..." id="searchMaps" class="noscrollhard"
+        oninput="searchMaps()" autocomplete="off" />
+      <div class='maps-list-number'></div>
+    </div>
+    <div>
+      <div class='maps-list'><div class='maps-list-loading'>Loading data...</div></div>
+    </div>
+  </div>
+</div>
+
+<div id='a404-menu' style="display:none">
+  <div id='page11' class='content11'>
+    <div>
+      <div class='title'>404 - Page not found</div>
+    </div>
+    <div>
+      <div class='a404-body'>
+        <p>No map or special page found at url: <b>/?<span class='a404-address'></span></b></p>
+        <hr />
+        <h4>You may be interested in these pages:</h4>
+        <div class='a404-sub-body'>
+          <div><b><a class='noscroll link' href='/'>/ (home)</a></b> - The homepage</div>
+          <div><b><a class='noscroll link' href='?about'>/?about</a></b> - A page about the developer of the website</div>
+          <div><b><a class='noscroll link' href='?patch-notes'>/?patch-notes</a></b> - An archive of past patch notes for the website</div>
+          <div><b><a class='noscroll link' href='?maps-list'>/?maps-list</a></b> - A searchable list of mapcodes and their associated player names</div>
+          <div><b><a class='noscroll link' href='?change-password'>/?change-password</a></b> - A page to change the password to your map</div>
+        </div>
       </div>
     </div>
   </div>

@@ -697,14 +697,14 @@ let ruleStructure = {
         "Show Skill Tasks": true,
         "Show Quest Tasks": ["Show Quest Tasks Complete"],
         "Show Diary Tasks": ["Show Diary Tasks Complete", "Show Diary Tasks Any", "Fossil Island Tasks", "Combat Diary Tasks"],
-        "Show Best in Slot Tasks": ["Show Best in Slot Prayer Tasks", "Show Best in Slot Defensive Tasks", "Show Best in Slot Flinching Tasks", "Show Best in Slot Weight Tasks", "Show Best in Slot Melee Style Tasks", "Show Best in Slot 1H and 2H"]
+        "Show Best in Slot Tasks": ["Show Best in Slot Prayer Tasks", "Show Best in Slot Defensive Tasks", "Show Best in Slot Flinching Tasks", "Show Best in Slot Weight Tasks", "Show Best in Slot Melee Style Tasks", "Show Best in Slot 1H and 2H", "Consumable Primary BiS"]
     },
     "Overall Skill": {
         "Starting Items": true,
         "Skillcape": true,
         "Highest Level": true,
         "Multi Step Processing": true,
-        "Wield Crafted Items": true,
+        "Wield Crafted Items": ["Wield Crafted Items Override"],
         "Secondary Primary": true,
         "CoX": true,
         "Quest Skill Reqs": true,
@@ -769,7 +769,7 @@ let ruleStructure = {
     },
     "Item Sources": {
         "Boss": true,
-        "Rare Drop": true,
+        "Rare Drop": ["KeyItem Bosses"],
         "RDT": true,
         "Tertiary Keys": true,
         "Primary Spawns": true,
@@ -777,7 +777,7 @@ let ruleStructure = {
     },
     "Miscellaneous": {
         "Minigame": ["PvP Minigame"],
-        "Kill X": true,
+        "Kill X": ["Kill X Boss"],
         "BIS Skilling": true,
         "Collection Log": ["Collection Log Bosses", "Collection Log Raids", "Collection Log Minigames", "Collection Log Other", "Pets", "Jars", "Collection Log Clues"],
         "Untracked Uniques": true,
@@ -919,7 +919,7 @@ let settingStructure = {
     },
     "Information Panels": {
         "recent": true,
-        "info": true,
+        "info": ["defaultChunkinfo"],
         "chunkTasks": ["taskSidebar", "hideChecked"],
         "topButtons": ["allTasks"]
     },
@@ -1368,19 +1368,20 @@ let touchTime = 0;
 let listOfTasksPlugin = [];
 let pluginOutput = null;
 let mobileChunkId = 0;
-let topbarSelection = ['Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'Chunk Stats', 'Settings'];
-let topbarChoices = ['Map Notes', 'Patch Notes', 'Report a Bug', 'Chunk Stats', 'Chunk-roll History', 'Screenshot Mode', 'Sandbox Mode'];
+let sidebarHidden = false;
+let topbarSelection = ['Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'WiseOldMan', 'Settings'];
+let topbarChoices = ['Map Notes', 'Patch Notes', 'Report a Bug', 'WiseOldMan', 'Chunk-roll History', 'Screenshot Mode', 'Sandbox Mode'];
 let topbarElements = {
     'Map Notes': `<div><span class='noscroll' onclick="openChunkNotesModal()"><i class="gonotes fas fa-sticky-note" title='Notes'></i></span></div>`,
     'Patch Notes': `<div><span class='noscroll' onclick="openPatchNotesModal(true)"><i class="godocumentation fas fa-file-alt" title='Patch Notes'></i></span></div>`,
     'Report a Bug': `<div><a href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link' target='_blank'><i class="gobugreport fas fa-bug" title='Report a Bug'></i></a></div>`,
-    'Chunk Stats': `<div><a href='https://chunk-stats.web.app' target='_blank' title='Chunk Stats'><i class="gohighscore fas fa-trophy"></i></a></div>`,
+    'WiseOldMan': `<div><a href='https://wiseoldman.net/groups/5841' target='_blank' title='WiseOldMan'><i class="gohighscore fas fa-trophy"></i></a></div>`,
     'Chunk-roll History': `<div><span class='noscroll' onclick="showChunkHistory()"><i class="gohistory fas fa-history" title='Chunk-roll History'></i></span></div>`,
     'Screenshot Mode': `<div><span class='noscroll' onclick="enableScreenshotMode()"><i class="goscreenshot fas fa-camera" title='Screenshot Mode'></i></span></div>`,
     'Sandbox Mode': `<div><span class='noscroll' onclick="enableTestMode()"><i class="gosandbox fas fa-flask" title='Sandbox Mode'></i></span></div>`,
 };
 
-let currentVersion = '6.4.3';
+let currentVersion = '6.5.20';
 let patchNotesVersion = '6.4.0';
 
 // Patreon Test Server Data
@@ -1483,7 +1484,19 @@ let readyToDrawImage = false;
 let readyToDrawIcons = stickerChoicesOsrs.length;
 let pageReady = false;
 let initialLoaded = false;
-let setSnap = {};
+let setSnap = {
+    recentFancyRollTime: 0
+};
+let userTasks = {};
+let userTasksSkillValid = false;
+let userTasksLevelValid = true;
+let userTasksNameValid = false;
+let userTasksMaxLevel = 99;
+let userTaskSavedName;
+let userTaskSavedSkill;
+let searchDetailSortBy = 'Alphabetical';
+let searchDetailsParams = [];
+let recentFancyRollTimeout;
 let recentFancyRollTime = 0;
 let lastRegain = 0;
 let lastUpdated = 0;
@@ -1527,7 +1540,7 @@ mapImg.addEventListener("load", e => {
         centerCanvas('quick');
     }
 });
-mapImg.src = "osrs_world_map.png?v=6.4.3";
+mapImg.src = "osrs_world_map.png?v=6.5.20";
 
 // Rounded rectangle
 CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
@@ -1807,9 +1820,16 @@ let drawCanvas = function() {
         } else if (stickerChoicesNumbers.includes(tempChunks['stickered'][chunkId])) {
             ctx.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
             ctx.fillStyle = tempChunks['stickeredColors'][chunkId];
-            ctx.fillText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.9) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctx.fillText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
             if (ctx.fillStyle !== '#000000') {
-                ctx.strokeText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.9) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+                ctx.strokeText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            }
+        } else if (stickerChoicesTiers.includes(tempChunks['stickered'][chunkId])) {
+            ctx.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
+            ctx.fillStyle = tempChunks['stickeredColors'][chunkId];
+            ctx.fillText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            if (ctx.fillStyle !== '#000000') {
+                ctx.strokeText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
             }
         }
     });
@@ -1951,7 +1971,7 @@ let drawCanvas = function() {
     ctx.restore();
 
     if (selectedOverlay !== 'None') {
-        document.querySelector('#canvas').style.cursor = (hoveredOverlayIds.length !== 0 && !isHoveringOverlayMenu) || isHoveringClose || isHoveringLeft || isHoveringRight ? 'pointer' : 'auto';
+        $('#canvas').css('cursor', (hoveredOverlayIds.length !== 0 && !isHoveringOverlayMenu) || isHoveringClose || isHoveringLeft || isHoveringRight ? 'pointer' : 'auto');
     }
 
     if (manualMouseMoveCheck) {
@@ -1966,103 +1986,103 @@ document.body.addEventListener('mousedown', function (event) {
     let rect;
     let hasSet = false;
     if (searchDetailsModalOpen) {
-        rect = document.querySelector('#myModal11 .modal-content').getBoundingClientRect();
+        rect = $('#myModal11 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (detailsModalOpen) {
-        rect = document.querySelector('#myModal2 .modal-content').getBoundingClientRect();
+        rect = $('#myModal2 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualModalOpen) {
-        rect = document.querySelector('#myModal .modal-content').getBoundingClientRect();
+        rect = $('#myModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (rulesModalOpen) {
-        rect = document.querySelector('#myModal4 .modal-content').getBoundingClientRect();
+        rect = $('#myModal4 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (settingsModalOpen) {
-        rect = document.querySelector('#myModal7 .modal-content').getBoundingClientRect();
+        rect = $('#myModal7 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (randomListModalOpen) {
-        rect = document.querySelector('#myModal8 .modal-content').getBoundingClientRect();
+        rect = $('#myModal8 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (statsErrorModalOpen) {
-        rect = document.querySelector('#myModal9 .modal-content').getBoundingClientRect();
+        rect = $('#myModal9 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (searchModalOpen) {
-        rect = document.querySelector('#myModal10 .modal-content').getBoundingClientRect();
+        rect = $('#myModal10 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (addEquipmentModalOpen) {
-        rect = document.querySelector('#myModal15 .modal-content').getBoundingClientRect();
+        rect = $('#myModal15 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highestModalOpen) {
-        rect = document.querySelector('#myModal12 .modal-content').getBoundingClientRect();
+        rect = $('#myModal12 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (questStepsModalOpen) {
-        rect = document.querySelector('#myModal25 .modal-content').getBoundingClientRect();
+        rect = $('#myModal25 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (methodsModalOpen) {
-        rect = document.querySelector('#myModal13 .modal-content').getBoundingClientRect();
+        rect = $('#myModal13 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (slayerMasterInfoModalOpen) {
-        rect = document.querySelector('#myModal32 .modal-content').getBoundingClientRect();
+        rect = $('#myModal32 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (doableClueStepsModalOpen) {
-        rect = document.querySelector('#myModal33 .modal-content').getBoundingClientRect();
+        rect = $('#myModal33 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clueChunksModalOpen) {
-        rect = document.querySelector('#myModal34 .modal-content').getBoundingClientRect();
+        rect = $('#myModal34 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (notesOpen) {
-        rect = document.querySelector('#myModal35 .modal-content').getBoundingClientRect();
+        rect = $('#myModal35 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highest2ModalOpen) {
-        rect = document.querySelector('#myModal12_2 .modal-content').getBoundingClientRect();
+        rect = $('#myModal12_2 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (completeModalOpen) {
-        rect = document.querySelector('#myModal14 .modal-content').getBoundingClientRect();
+        rect = $('#myModal14 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (stickerModalOpen) {
-        rect = document.querySelector('#myModal16 .modal-content').getBoundingClientRect();
+        rect = $('#myModal16 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (backlogSourcesModalOpen) {
-        rect = document.querySelector('#myModal17 .modal-content').getBoundingClientRect();
+        rect = $('#myModal17 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkHistoryModalOpen) {
-        rect = document.querySelector('#myModal18 .modal-content').getBoundingClientRect();
+        rect = $('#myModal18 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (challengeAltsModalOpen) {
-        rect = document.querySelector('#myModal19 .modal-content').getBoundingClientRect();
+        rect = $('#myModal19 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualOuterModalOpen) {
-        rect = document.querySelector('#myModal20 .modal-content').getBoundingClientRect();
+        rect = $('#myModal20 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (monsterModalOpen) {
-        rect = document.querySelector('#myModal21 .modal-content').getBoundingClientRect();
+        rect = $('#myModal21 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (patchNotesOpen) {
-        rect = document.querySelector('#myModal24 .modal-content').getBoundingClientRect();
+        rect = $('#myModal24 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (friendsListModalOpen) {
-        rect = document.querySelector('#myModal26 .modal-content').getBoundingClientRect();
+        rect = $('#myModal26 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualAreasModalOpen) {
-        rect = document.querySelector('#myModal31 .modal-content').getBoundingClientRect();
+        rect = $('#myModal31 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionsModalOpen) {
-        rect = document.querySelector('#myModal42 .modal-content').getBoundingClientRect();
+        rect = $('#myModal42 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionPickerModalOpen) {
-        rect = document.querySelector('#myModal43 .modal-content').getBoundingClientRect();
+        rect = $('#myModal43 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clipboardModalOpen) {
-        rect = document.querySelector('#myModal38 .modal-content').getBoundingClientRect();
+        rect = $('#myModal38 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (overlaysModalOpen) {
-        rect = document.querySelector('#myModal39 .modal-content').getBoundingClientRect();
+        rect = $('#myModal39 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (customizeTopbarModalOpen) {
-        rect = document.querySelector('#myModal46 .modal-content').getBoundingClientRect();
+        rect = $('#myModal46 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (userTasksListModalOpen) {
-        rect = document.querySelector('#myModal48 .modal-content').getBoundingClientRect();
+        rect = $('#myModal48 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     }
     // ------
@@ -2079,103 +2099,103 @@ document.body.addEventListener('mouseup', function (event) {
     let rect;
     let hasSet = false;
     if (searchDetailsModalOpen) {
-        rect = document.querySelector('#myModal11 .modal-content').getBoundingClientRect();
+        rect = $('#myModal11 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (detailsModalOpen) {
-        rect = document.querySelector('#myModal2 .modal-content').getBoundingClientRect();
+        rect = $('#myModal2 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualModalOpen) {
-        rect = document.querySelector('#myModal .modal-content').getBoundingClientRect();
+        rect = $('#myModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (rulesModalOpen) {
-        rect = document.querySelector('#myModal4 .modal-content').getBoundingClientRect();
+        rect = $('#myModal4 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (settingsModalOpen) {
-        rect = document.querySelector('#myModal7 .modal-content').getBoundingClientRect();
+        rect = $('#myModal7 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (randomListModalOpen) {
-        rect = document.querySelector('#myModal8 .modal-content').getBoundingClientRect();
+        rect = $('#myModal8 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (statsErrorModalOpen) {
-        rect = document.querySelector('#myModal9 .modal-content').getBoundingClientRect();
+        rect = $('#myModal9 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (searchModalOpen) {
-        rect = document.querySelector('#myModal10 .modal-content').getBoundingClientRect();
+        rect = $('#myModal10 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (addEquipmentModalOpen) {
-        rect = document.querySelector('#myModal15 .modal-content').getBoundingClientRect();
+        rect = $('#myModal15 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highestModalOpen) {
-        rect = document.querySelector('#myModal12 .modal-content').getBoundingClientRect();
+        rect = $('#myModal12 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (questStepsModalOpen) {
-        rect = document.querySelector('#myModal25 .modal-content').getBoundingClientRect();
+        rect = $('#myModal25 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (methodsModalOpen) {
-        rect = document.querySelector('#myModal13 .modal-content').getBoundingClientRect();
+        rect = $('#myModal13 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (slayerMasterInfoModalOpen) {
-        rect = document.querySelector('#myModal32 .modal-content').getBoundingClientRect();
+        rect = $('#myModal32 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (doableClueStepsModalOpen) {
-        rect = document.querySelector('#myModal33 .modal-content').getBoundingClientRect();
+        rect = $('#myModal33 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clueChunksModalOpen) {
-        rect = document.querySelector('#myModal34 .modal-content').getBoundingClientRect();
+        rect = $('#myModal34 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (notesOpen) {
-        rect = document.querySelector('#myModal35 .modal-content').getBoundingClientRect();
+        rect = $('#myModal35 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highest2ModalOpen) {
-        rect = document.querySelector('#myModal12_2 .modal-content').getBoundingClientRect();
+        rect = $('#myModal12_2 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (completeModalOpen) {
-        rect = document.querySelector('#myModal14 .modal-content').getBoundingClientRect();
+        rect = $('#myModal14 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (stickerModalOpen) {
-        rect = document.querySelector('#myModal16 .modal-content').getBoundingClientRect();
+        rect = $('#myModal16 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (backlogSourcesModalOpen) {
-        rect = document.querySelector('#myModal17 .modal-content').getBoundingClientRect();
+        rect = $('#myModal17 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkHistoryModalOpen) {
-        rect = document.querySelector('#myModal18 .modal-content').getBoundingClientRect();
+        rect = $('#myModal18 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (challengeAltsModalOpen) {
-        rect = document.querySelector('#myModal19 .modal-content').getBoundingClientRect();
+        rect = $('#myModal19 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualOuterModalOpen) {
-        rect = document.querySelector('#myModal20 .modal-content').getBoundingClientRect();
+        rect = $('#myModal20 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (monsterModalOpen) {
-        rect = document.querySelector('#myModal21 .modal-content').getBoundingClientRect();
+        rect = $('#myModal21 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (patchNotesOpen) {
-        rect = document.querySelector('#myModal24 .modal-content').getBoundingClientRect();
+        rect = $('#myModal24 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (friendsListModalOpen) {
-        rect = document.querySelector('#myModal26 .modal-content').getBoundingClientRect();
+        rect = $('#myModal26 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualAreasModalOpen) {
-        rect = document.querySelector('#myModal31 .modal-content').getBoundingClientRect();
+        rect = $('#myModal31 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionsModalOpen) {
-        rect = document.querySelector('#myModal42 .modal-content').getBoundingClientRect();
+        rect = $('#myModal42 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionPickerModalOpen) {
-        rect = document.querySelector('#myModal43 .modal-content').getBoundingClientRect();
+        rect = $('#myModal43 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clipboardModalOpen) {
-        rect = document.querySelector('#myModal38 .modal-content').getBoundingClientRect();
+        rect = $('#myModal38 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (overlaysModalOpen) {
-        rect = document.querySelector('#myModal39 .modal-content').getBoundingClientRect();
+        rect = $('#myModal39 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (customizeTopbarModalOpen) {
-        rect = document.querySelector('#myModal46 .modal-content').getBoundingClientRect();
+        rect = $('#myModal46 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (userTasksListModalOpen) {
-        rect = document.querySelector('#myModal48 .modal-content').getBoundingClientRect();
+        rect = $('#myModal48 .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     }
     // ------
@@ -2521,7 +2541,7 @@ let handleMouseUp = function(e) {
             }, 500);
             drawCanvas();
             return;
-        } else if (checkFalseRules() && chunkTasksOn && e.target.id === 'canvas') {
+        } else if (movedNum <= 1 && checkFalseRules() && chunkTasksOn && e.target.id === 'canvas') {
             helpFunc();
             drawCanvas();
             return;
@@ -2657,7 +2677,7 @@ let selectNeighborsCanvas = function(chunkId) {
 
 // Sets all neighbors of all chunks to selected
 let selectAllNeighborsCanvas = function() {
-    let chunks = Object.keys(tempChunks['unlocked']);
+    let chunks = !!tempChunks['unlocked'] ? Object.keys(tempChunks['unlocked']) : [];
     let ops = ['-x', '+x', '-y', '+y'];
     let newChunkId;
     chunks.forEach((chunkId) => {
@@ -2695,7 +2715,7 @@ let selectAllNeighborsCanvas = function() {
 
 // Resorts the order/numbering of selected chunks
 let sortSelectedChunks = function() {
-    tempSelectedChunks.sort().reverse().forEach((chunkId) => {
+    tempSelectedChunks.sort((a, b) => parseInt(b) - parseInt(a)).forEach((chunkId) => {
         tempChunks['selected'][chunkId] = tempSelectedChunks.indexOf(chunkId.toString()) + 1;
     });
 }
@@ -3060,7 +3080,7 @@ let setRecentRoll = function(chunkId) {
             $('#recentChunks' + count).html('<span class="chunknone" onclick="recentChunkCanvas(recentChunks' + count + ')">-</span>');
         }
     }
-    if (!!recentTime[0]) {
+    if (!!chunkOrderArr[0]) {
         $('#recentChunksTitle > b').text(Math.max(Math.floor((new Date().getTime() - chunkOrderArr[0]) / (1000 * 3600 * 24)), 0) + ' days since last roll');
     }
     setData();
@@ -3207,10 +3227,7 @@ let pickCanvas = function(both, override) {
         }
         $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
         $('#chunkInfo1').text('Unlocked chunks: ' + (!!tempChunks['unlocked'] ? Object.keys(tempChunks['unlocked']).length : 0));
-        isPicking = false;
-        if (isPicking && !settings['randomStartAlways']) {
-            $('.pick').text('Pick for me');
-        } else if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
+        if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
             $('.pick').text('Random Start?');
         } else {
             $('.pick').text('Pick Chunk');
@@ -3218,25 +3235,30 @@ let pickCanvas = function(both, override) {
         roll2On && $('.roll2').text('Roll 2');
         roll2On && mid === roll5Mid && $('.roll2').text('Roll 5');
         unpickOn && $('.unpick').css({ 'opacity': 1, 'cursor': 'pointer' }).prop('disabled', false).show();
-        completeChallenges();
-        setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true);
-        setCalculating('.panel-completed');
-        !activeSubTabs['skill'] && expandActive('skill');
-        !activeSubTabs['bis'] && expandActive('bis');
-        !activeSubTabs['quest'] && expandActive('quest');
-        !activeSubTabs['diary'] && expandActive('diary');
-        !activeSubTabs['extra'] && expandActive('extra');
-        calcCurrentChallengesCanvas(true, true, true);
-        setData();
-        return;
     } else if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
         el = [];
+        let rollingChunksFiltered = [];
+        if (regionNames.filter((region) => settings['rollingChunksOptions'][region.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()]).length === 0) {
+            regionNames.forEach((region) => {
+                rollingChunksFiltered.push(...chunkInfo['rollingChunks'][region.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()]);
+            });
+        } else {
+            regionNames.filter((region) => settings['rollingChunksOptions'][region.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()]).forEach((region) => {
+                rollingChunksFiltered.push(...chunkInfo['rollingChunks'][region.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()]);
+            });
+        }
+        if (settings['rollingChunksOptions']['bank']) {
+            rollingChunksFiltered = rollingChunksFiltered.filter((chunk) => chunkInfo['rollingChunks']['bank'].includes(chunk));
+        }
+        if (settings['rollingChunksOptions']['noquest']) {
+            rollingChunksFiltered = rollingChunksFiltered.filter((chunk) => chunkInfo['rollingChunks']['noquest'].includes(chunk));
+        }
         if (rules['F2P']) {
-            chunkInfo['walkableChunksF2P'].filter(id => { return (!tempChunks['unlocked'] || !tempChunks['unlocked'][id]) && (!tempChunks['blacklisted'] || !tempChunks['blacklisted'][id]) && !isNaN(id) }).forEach((id) => {
+            chunkInfo['walkableChunksF2P'].filter(id => { return (!tempChunks['unlocked'] || !tempChunks['unlocked'][id]) && (!tempChunks['blacklisted'] || !tempChunks['blacklisted'][id]) && !isNaN(id) && (rollingChunksFiltered.includes(id)) }).forEach((id) => {
                 el.push(id);
             });
         } else {
-            chunkInfo['walkableChunks'].filter(id => { return (!tempChunks['unlocked'] || !tempChunks['unlocked'][id]) && (!tempChunks['blacklisted'] || !tempChunks['blacklisted'][id]) }).forEach((id) => {
+            chunkInfo['walkableChunks'].filter(id => { return (!tempChunks['unlocked'] || !tempChunks['unlocked'][id]) && (!tempChunks['blacklisted'] || !tempChunks['blacklisted'][id]) && (rollingChunksFiltered.includes(id)) }).forEach((id) => {
                 el.push(id);
             });
         }
@@ -3256,9 +3278,7 @@ let pickCanvas = function(both, override) {
             tempChunks['unlocked'] = {};
         }
         tempChunks['unlocked'][el[rand]] = el[rand];
-        if (isPicking && !settings['randomStartAlways']) {
-            $('.pick').text('Pick for me');
-        } else if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
+        if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
             $('.pick').text('Random Start?');
         } else {
             $('.pick').text('Pick Chunk');
@@ -3291,7 +3311,6 @@ let pickCanvas = function(both, override) {
             tempChunks['unlocked'] = {};
         }
         tempChunks['unlocked'][el[rand]] = el[rand];
-        recentChunks[el[rand]] = el[rand];
         !!tempChunks['potential'] && Object.keys(tempChunks['potential']).forEach((otherChunkId) => {
             delete tempChunks['potential'][otherChunkId];
             if (!tempChunks['selected']) {
@@ -3302,11 +3321,7 @@ let pickCanvas = function(both, override) {
             delete recentChunks[otherChunkId.toString()];
         });
         delete tempChunks['potential'];
-        scrollToChunkCanvas(el[rand]);
-        isPicking = false;
-        if (isPicking && !settings['randomStartAlways']) {
-            $('.pick').text('Pick for me');
-        } else if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
+        if (((!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length === 0) && (!tempChunks['selected'] || Object.keys(tempChunks['selected']).length === 0)) || settings['randomStartAlways']) {
             $('.pick').text('Random Start?');
         } else {
             $('.pick').text('Pick Chunk');
@@ -3325,7 +3340,7 @@ let pickCanvas = function(both, override) {
             delete tempChunks['selected'][chunkId];
         });
     }
-    (!settings['cinematicRoll'] || mid === roll5Mid) && scrollToChunkCanvas(el[rand]);
+    (!settings['cinematicRoll'] || mid === roll5Mid || isPicking) && scrollToChunkCanvas(el[rand]);
     setRecentRoll(el[rand]);
     chunkJustRolled = true;
     $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
@@ -3338,7 +3353,8 @@ let pickCanvas = function(both, override) {
     !activeSubTabs['quest'] && expandActive('quest');
     !activeSubTabs['diary'] && expandActive('diary');
     !activeSubTabs['extra'] && expandActive('extra');
-    (!settings['cinematicRoll'] || mid === roll5Mid) && calcCurrentChallengesCanvas(true, true, true);
+    (!settings['cinematicRoll'] || mid === roll5Mid || isPicking) && calcCurrentChallengesCanvas(true, true, true);
+    isPicking = false;
     setData();
 }
 
@@ -3503,7 +3519,7 @@ let calcCurrentChallengesCanvas = function(useOld, proceed, fromLoadData, inputT
         setCalculating('.panel-active', useOld);
         setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true, true);
         myWorker.terminate();
-        myWorker = new Worker("./worker.js?v=6.4.3");
+        myWorker = new Worker("./worker.js?v=6.5.20");
         myWorker.onmessage = workerOnMessage;
         myWorker.postMessage(['current', tempChunks['unlocked'], rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill, userTasks, manualPrimary]);
         workerOut = 1;
@@ -3690,6 +3706,7 @@ let highlightAllQuestCanvas = function() {
     questChunks.forEach((chunkId) => {
         recentChunks[chunkId] = chunkId;
     });
+    drawCanvas();
 }
 
 // Centers on the clicked recent chunk and highlights it

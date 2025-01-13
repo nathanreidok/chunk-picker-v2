@@ -40,16 +40,17 @@ body::-webkit-scrollbar {
     -ms-user-select:none;
     user-select:none;
     -webkit-tap-highlight-color:rgba(0,0,0,0);
+    scrollbar-width: thin;
 }
 
-body:not(.about):not(.patch):not(.change-password) {
+body:not(.about):not(.patch):not(.change-password):not(.maps):not(.home) {
     background-color: black;
     color: var(--colorText);
     overflow: hidden !important;
 }
 
 @-moz-document url-prefix() {
-    html:not(.about):not(.patch):not(.change-password),body:not(.about):not(.patch):not(.change-password){overflow: hidden !important;}
+    html:not(.about):not(.patch):not(.change-password):not(.maps):not(.home),body:not(.about):not(.patch):not(.change-password):not(.maps):not(.home){overflow: hidden !important;}
 }
 
 a, a:visited {
@@ -624,7 +625,7 @@ button.menu2 {
     z-index: 99 !important;
     top: max(25vh, 225px);
     left: 10px;
-    width: min(30vw, 400px);
+    width: min(32vw, 400px);
     height: 2vw;
 }
 
@@ -633,7 +634,7 @@ button.menu2 {
     margin-right: 15px;
 }
 
-.infoid, #infomonsters, #infonpcs, #infospawns, #infoshops, #infofeatures, #infoquests, #infoclues, #infoconnections, #infochallenges {
+.infoid, #chunkinfo-sidebar-container, .chunkinfo-divider, #chunkinfo-main-container {
     display: none;
 }
 
@@ -643,15 +644,65 @@ button.menu2 {
     -webkit-transition: background-color 1000ms ease-in-out;
     -ms-transition: background-color 1000ms ease-in-out;
     transition: background-color 1000ms ease-in-out;
+    border-bottom: solid 1px;
 }
 
 .infoid.new {
     background-color:  var(--colorFlash);
 }
 
+#chunkinfo-sidebar-container {
+    float: left;
+    height: 85%;
+    overflow: auto;
+    width: 38%;
+    margin-right: 5px;
+    border-right: solid;
+    font-weight: bold;
+    font-size: min(1.33vw, 18px);
+    background-color: var(--color1);
+    border-right-width: 1px;
+}
+
+#chunkinfo-sidebar-container > div {
+    padding: 5px;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+}
+
+#chunkinfo-sidebar-container > div:hover {
+    background-color: var(--color3);
+}
+
+#chunkinfo-sidebar-container > div.active {
+    background-color: var(--color4);
+}
+
+.chunkinfo-divider {
+    height: 27px;
+    background-color: var(--color2);
+    border-bottom: solid 1px;
+    font-size: 20px;
+}
+
+.sidebar-hide {
+    color: var(--colorTextAlt);
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    float: left;
+    margin-top: 2px;
+}
+
+.sidebar-hide:hover {
+    color: var(--colorLink);
+}
+
 .infocontribute {
     border-top: solid 1px;
     font-size: min(1.25vw, 15px);
+    width: 100%;
 }
 
 .menu9 {
@@ -691,7 +742,7 @@ button.menu2 {
 
 .menu11 {
     position: fixed;
-    z-index: 99 !important;
+    z-index: 98 !important;
     bottom: min(7vw, 90px);
     left: 10px;
     width: auto;
@@ -723,7 +774,7 @@ button.menu2 {
 .menu12 {
     position: fixed;
     z-index: 98 !important;
-    bottom: min(28vw, 110px);
+    bottom: min(28vw, 160px);
     right: 10px;
     width: auto;
     height: 2vw;
@@ -1311,6 +1362,69 @@ button.menu2 {
 .inner-content9 h2, .inner-content9 p {
     margin-block-start: 15px;
     margin-block-end: 15px;
+}
+
+.content10 {
+    border: solid;
+    width: 60%;
+    max-height: 100%;
+    min-width: 500px;
+    max-width: 750px;
+    margin: auto;
+    text-align: center;
+    margin-top: 2vh;
+    box-shadow: 3px 3px 3px 3px rgba(0, 0, 0, 150);
+    background-color: var(--color6);
+    font-size: 18px;
+    overflow-y: auto;
+    margin-bottom: 100px;
+}
+
+#searchMaps {
+    margin-top: 10px;
+    margin-left: 20px;
+    margin-bottom: 10px;
+    width: 35%;
+    font-size: 2vh;
+}
+
+.maps-list-loading {
+    padding: 100px;
+}
+
+.maps-list > table {
+    margin: auto;
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.maps-list tr:has(th) {
+    background-color: var(--color8);
+    border-top: solid 2px black;
+}
+
+.maps-list tr:nth-child(2n+1) {
+    background-color: var(--color1);
+}
+
+.content11 {
+    border: solid;
+    width: 60%;
+    max-height: 100%;
+    margin: auto;
+    text-align: center;
+    margin-top: 2vh;
+    box-shadow: 3px 3px 3px 3px rgba(0, 0, 0, 150);
+    background-color: var(--color6);
+    font-size: 24px;
+    overflow-y: auto;
+    margin-bottom: 100px;
+    padding-bottom: 20px;
+}
+
+.a404-sub-body {
+    text-align: left;
+    padding: 0px 20px;
 }
 
 .mobile #page8 {
@@ -2094,9 +2208,19 @@ input#searchPlayerMaps {
     border: solid black 1px;
 }
 
+.rolling-chunk-options-p {
+    padding: 0px 10px;
+    font-size: 16px;
+    color: var(--colorTextAlt);
+}
+
 .theme-header {
     font-size: 20px;
     font-weight: bold;
+    padding: 10px;
+}
+
+.theme-subheader {
     padding: 10px;
 }
 
@@ -2488,7 +2612,11 @@ input#searchPlayerMaps {
 }
 
 .menu8 .panel.visible {
-    max-height: min(10vh, 200px);
+    margin: 5px;
+    background-color: var(--color3);
+    padding: 10px !important;
+    border-radius: 5px;
+    max-height: 239px;
 }
 
 .panel-active .challenge {
@@ -2709,10 +2837,11 @@ input#searchPlayerMaps {
 }
 
 .help {
-    position: relative;
-    float: right;
-    margin-right: 10px;
+    position: absolute;
+    right: 0;
+    margin-right: 15px;
     color: var(--colorTextAlt);
+    display: none;
 }
 
 .help2 {
@@ -2742,6 +2871,25 @@ input#searchPlayerMaps {
     visibility: visible;
 }
 
+.help2 .tooltiptext {
+    visibility: hidden;
+    width: 220px;
+    background-color: var(--color2);
+    color: var(--colorText);
+    text-align: center;
+    border: 1px var(--colorText) solid;
+    padding: 5px 0;
+    font-size: 14px;
+    position: absolute;
+    z-index: 1;
+    top: 5px;
+    left: 150%;
+}
+
+.help2:hover .tooltiptext {
+    visibility: visible;
+}
+
 #myModal43.mobile .section-help {
     display: none;
 }
@@ -2767,13 +2915,97 @@ input#searchPlayerMaps {
     visibility: visible;
 }
 
+.quest-question-outer {
+    text-align: center;
+    margin: 5px;
+}
+
+.quest-question .tooltiptext {
+    visibility: hidden;
+    width: 220px;
+    background-color: var(--color2);
+    color: var(--colorText);
+    text-align: center;
+    border: 1px var(--colorText) solid;
+    padding: 5px 0;
+    font-size: 14px;
+    position: absolute;
+    z-index: 1;
+    margin: 25px -15px;
+    padding: 5px;
+}
+
+.quest-question:hover {
+    cursor: pointer;
+    color: var(--colorLink);
+}
+
+.quest-question:hover .tooltiptext {
+    visibility: visible;
+}
+
+.diary-question-outer {
+    text-align: center;
+    margin: 5px;
+}
+
+.diary-question .tooltiptext {
+    visibility: hidden;
+    width: 220px;
+    background-color: var(--color2);
+    color: var(--colorText);
+    text-align: center;
+    border: 1px var(--colorText) solid;
+    padding: 5px 0;
+    font-size: 14px;
+    position: absolute;
+    z-index: 1;
+    margin: 25px -15px;
+    padding: 5px;
+}
+
+.diary-question:hover {
+    cursor: pointer;
+    color: var(--colorLink);
+}
+
+.diary-question:hover .tooltiptext {
+    visibility: visible;
+}
+
+.slayermasterinfo-question .tooltiptext {
+    visibility: hidden;
+    width: 220px;
+    background-color: var(--color2);
+    color: var(--colorText);
+    text-align: center;
+    border: 1px var(--colorText) solid;
+    padding: 5px 0;
+    font-size: 14px;
+    position: absolute;
+    z-index: 1;
+    margin: 25px -15px;
+    padding: 5px;
+}
+
+.slayermasterinfo-question:hover {
+    cursor: pointer;
+    color: var(--colorLink);
+}
+
+.slayermasterinfo-question:hover .tooltiptext {
+    visibility: visible;
+}
+
 .expand {
-    position: relative;
-    float: right;
-    margin-right: 10px;
+    position: absolute;
+    right: 0;
+    margin-right: 15px;
     color: var(--colorTextAlt);
     -webkit-transition-duration: 0.4s;
     transition-duration: 0.4s;
+    cursor: pointer;
+    margin-top: 2px;
 }
 
 .expand:hover {
@@ -3682,6 +3914,12 @@ input#searchPlayerMaps {
     position: relative;
 }
 
+.setting-color {
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+}
+
 .setting > input {
     position: absolute;
 }
@@ -3693,6 +3931,16 @@ input#searchPlayerMaps {
 
 .setting > input:disabled {
     cursor: not-allowed;
+}
+
+.chunkinfo-default-rule {
+    margin: 10px 20px;
+    font-size: 18px;
+}
+
+.regions .subsetting {
+    display: inline-block;
+    width: 49%;
 }
 
 .extraspace {
@@ -4418,7 +4666,7 @@ input#searchChunkSections {
 }
 
 #myModal38 > .modal-content {
-    height: 20%;
+    height: 40%;
     width: 25%;
     margin-top: 1.5%;
 }
@@ -5301,6 +5549,10 @@ input#searchChunkSections {
     margin-right: 20px;
 }
 
+.submarker-extra > span {
+    padding-right: 30px;
+}
+
 .expand-button {
     margin-left: 10px;
     position: absolute;
@@ -5309,6 +5561,24 @@ input#searchChunkSections {
 .expand-button.fa-caret-right {
     margin-left: 15px !important;
     margin-top: 2px;
+}
+
+.checkmark-all-btn {
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    color: var(--colorTextAlt);
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.checkmark-all-btn-disabled {
+    display: none;
+}
+
+.checkmark-all-btn:hover {
+    color: var(--colorLink);
 }
 
 .challenge-data > .results {
@@ -5542,6 +5812,7 @@ input#searchChunks {
     margin: 5px;
     cursor: pointer;
 }
+
 .searchdetails-back:hover {
     color: var(--colorTextAlt);
 }
@@ -5549,8 +5820,18 @@ input#searchChunks {
 .slayermasterinfo-title {
     font-size: 30px;
     text-align: center;
-    max-height: 15%;
-    min-height: 15%;
+    max-height: 9%;
+    min-height: 9%;
+    font-weight: bold;
+    padding: 0px 10px;
+    overflow-y: hidden;
+}
+
+.slayermasterinfo-subtitle {
+    font-size: 18px;
+    text-align: center;
+    max-height: 6%;
+    min-height: 6%;
     font-weight: bold;
     padding: 0px 10px;
     overflow-y: hidden;
@@ -5820,19 +6101,19 @@ input#searchChunks {
     font-size: min(10vw, 36px);
     font-weight: bold;
     padding-top: 0px;
-    max-height: 20%;
-    min-height: 20%;
+    max-height: 15%;
+    min-height: 15%;
     line-height: 5.5vh;
     text-align: center;
     background-color: var(--color1);
 }
 
-.clipboard-data, .clipboard-data-2 {
+.clipboard-data, .clipboard-data-2, .clipboard-data-3 {
     margin: 0px 15px;
     font-size: 2vh;
     display: flex;
     align-items: center;
-    height: 40%;
+    height: 20%;
     justify-content: center;
     position: relative;
 }
@@ -5920,7 +6201,26 @@ input#searchChunks {
     background-color: rgb(0, 130, 130);
 }
 
-#plugin-clipboard-button.disabled {
+#assign-clipboard-button {
+    background-color: rgb(255, 50, 150);
+    width: 250px;
+    font-size: 2.7vh;
+    color: white;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin: 10px;
+}
+
+#assign-clipboard-button:hover {
+    background-color: rgb(225, 25, 125);
+}
+
+#plugin-clipboard-button:disabled, #assign-clipboard-button:disabled {
     background-color: gray;
     cursor: not-allowed;
 }
@@ -6093,6 +6393,21 @@ input#searchChunks {
     position: relative;
 }
 
+.mobile .skill-text {
+    min-width: 50%;
+    max-width: 50%;
+}
+
+.skill-text.narrow {
+    min-width: 50%;
+    max-width: 50%;
+}
+
+.mobile .skill-text.narrow {
+    min-width: 30%;
+    max-width: 30%;
+}
+
 .skill-icon-wrapper {
     width: 5%;
     min-width: 25px;
@@ -6117,6 +6432,10 @@ input#searchChunks {
     text-align: center;
 }
 
+.skill-button.extra-gear-room {    
+    padding-right: 30px;
+}
+
 .skill-button.active > .methods-button {
     cursor: pointer;
     text-decoration: underline;
@@ -6133,6 +6452,15 @@ input#searchChunks {
     font-size: 18px;
     text-align: center;
     border-left: solid 1px var(--color8);
+    position: relative;
+}
+
+.skill-button2.extra-gear-room {    
+    padding-right: 30px;
+}
+
+.skill-button2 > div {
+    display: inline-block;
 }
 
 .skill-button2.active > .tasks-button {
@@ -6183,8 +6511,19 @@ input#searchChunks {
     border-right: solid 1px var(--color8);
 }
 
-.button-table-header.mobile {
-    width: 48.2%;
+.mobile .text-table-header {
+    min-width: 50%;
+    max-width: 50%;
+}
+
+.text-table-header.narrow {
+    min-width: 50%;
+    max-width: 50%;
+}
+
+.mobile .text-table-header.narrow {
+    min-width: 30%;
+    max-width: 30%;
 }
 
 .button-table-header {
@@ -6368,6 +6707,10 @@ input#searchChunks {
     padding: 2px 30px 2px 5px;
     background-color: var(--color3);
     position: relative;
+}
+
+.methods-data > .skill-method .skill-method-text {
+    margin-left: 10px;
 }
 
 .methods-data > .skill-method .details-info {
@@ -6607,11 +6950,23 @@ input#searchMonsters {
     padding-left: 5px;
     background-color: var(--color3);
     margin-right: 15px;
+    position: relative;
 }
 
-.search-monsters-result > span {
+.search-monsters-result > .search-monsters-result-inner {
     margin-left: 5px;
     font-size: 24px;
+}
+
+.search-monsters-result > .search-monsters-result-inner.spacing-right {
+    padding-right: 95px;
+}
+
+.manualmonsters-dropdown-container {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .search-monsters-result input {
@@ -6710,6 +7065,12 @@ input#searchMonsters {
 .sticker-option-container.black-outline > i {
     -webkit-text-stroke-width: 0.05em;
     -webkit-text-stroke-color: black;
+}
+
+.sticker-option-container.black-outline {
+    -webkit-text-stroke: 1.5px;
+    -webkit-text-stroke-color: black;
+    font-weight: bold;
 }
 
 .sticker-option-container.unset-option {
@@ -7963,6 +8324,7 @@ input#searchMonsters {
     text-align: center;
     font-size: 24px;
     color: var(--colorLink);
+    position: relative;
 }
 
 .menu9.sidebar {
@@ -8014,7 +8376,10 @@ input#searchMonsters {
 
 .manualprimary-highest {
     cursor: pointer;
-    margin-right: 5px;
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .manualprimary-highest:hover {
@@ -8175,7 +8540,6 @@ input#searchMonsters {
 }
 
 .Quests-body {
-    position: relative;
     height: 70%;
 }
 
@@ -8213,6 +8577,10 @@ input#searchMonsters {
     margin-bottom: 20px;
 }
 
+.Quests-body .row > .quest-info-button {
+    color: var(--colorText);
+}
+
 .Quests-body .row > .xp-button {
     position: absolute;
     right: 0px;
@@ -8247,10 +8615,6 @@ input#searchMonsters {
 
 .diary-text {
     text-decoration: none;
-}
-
-.Diaries-body {
-    position: relative;
 }
 
 .Diaries-body .row {
@@ -8564,8 +8928,8 @@ input#searchMonsters {
   
 .radio__control {
     display: inline-grid;
-    width: .825em;
-    height: .825em;
+    width: .855em;
+    height: .855em;
     margin: .15em .3em;
     border-radius: 0.5em;
     border: 0.1em solid currentColor;
