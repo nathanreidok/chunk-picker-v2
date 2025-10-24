@@ -7018,6 +7018,55 @@ let calcRollableQuest = function(quest, rolledQuest, logOnly) {
     }
 }
 
+let calcRollableSlayerTaskChunks = function() {
+    if (!slayerLocked || !slayerTasks || !slayerTasks.hasOwnProperty(slayerLocked['monster'])) {
+        return;
+    }
+
+    // Get list of monster variants for Slayer Task
+    const monsterVariants = Object.keys(chunkInfo['codeItems']['slayerTasks'][slayerLocked['monster']]);
+    const possibleChunks = [];
+
+    for (const [chunkId, info] of Object.entries(chunkInfo['chunks'])) {
+        if (tempChunks['unlocked'][chunkId]) {
+            continue;
+        }
+
+        //Gather monsters in chunk (checking sections if present)
+        const monstersInChunk = [];
+        const connectedChunks = [];
+        if (info['Sections']) {
+            Object.values(info['Sections']).forEach((section) => {
+                !!section['Monster'] && monstersInChunk.push(...Object.keys(section['Monster']).filter(m => !monstersInChunk.some(mc => mc === m)));
+                !!section['Connect'] && connectedChunks.push(...Object.keys(section['Connect']).filter(c => !connectedChunks.some(cc => cc === c)));
+            });
+        } else {
+            !!info['Monster'] && monstersInChunk.push(...Object.keys(info['Monster']));
+            !!info['Connect'] && connectedChunks.push(...Object.keys(info['Connect']));
+        }
+
+        //Check if chunk has any slayer monster variants
+        if (monstersInChunk.some((chunkMonster) => monsterVariants.includes(chunkMonster))) {
+            if (parseInt(chunkId)) {
+                //add if aboveground chunk
+                !!info['Nickname'] && possibleChunks.push(chunkId);
+            } else {
+                //check if each connected chunk is aboveground
+                for (const connectedChunkId of connectedChunks) {
+                    !tempChunks['unlocked'][connectedChunkId]
+                    && !!parseInt(connectedChunkId)
+                    && !!chunkInfo['chunks'][connectedChunkId]['Nickname']
+                    && possibleChunks.push(connectedChunkId);
+                }
+            }
+        }            
+    }
+
+    tempChunks['selected'] = [...new Set(possibleChunks)].sort().reduce((obj, chunkId, i) => ({ ...obj, [chunkId]: i+1 }), {});
+    tempSelectedChunks = Object.keys(tempChunks['selected']);
+    drawCanvas();
+}
+
 // Opens the expanded future challenges window
 let expandFutureChallenges = function(event) {
     event.stopPropagation();
@@ -7960,6 +8009,7 @@ let addSlayerLocked = function(close) {
                 calcCurrentChallengesCanvas(true);
                 setData();
                 openHighest2();
+                calcRollableSlayerTaskChunks();
             }
             $('#myModal22').hide();
             slayerLockedModalOpen = false;
@@ -8823,6 +8873,7 @@ let openHighest2 = function() {
                 (testMode || !(viewOnly || inEntry || locked)) && !!constructionLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-unlock-container'><span class='noscroll construction-unlock-button' onclick='unlockConstruction()'><i class="fas fa-unlock"></i>Manually Unlock</span></div>`);
                 (testMode || !(viewOnly || inEntry || locked)) && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-lock-container'><span class='noscroll construction-lock-button' onclick='openConstructionLocked()'>${!!constructionLocked ? '<i class="fas fa-edit"></i>' : '<i class="fas fa-lock"></i>'}${!!constructionLocked ? 'Change Locked Chunk' : 'Lock Mahogany Homes'}</span></div>`);
             } else if (combatStyle === 'Quests') {
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fas fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`);
                 $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="quest-question-outer"><span class="quest-question">What do the colors indicate? <i class="fas fa-question-circle"></i><span class="tooltiptext"><div>Quests in <span style="color:green">green</span> indicate a quest that you can complete within your chunks.</div><hr /><div>Quests in <span style="color:yellow">yellow</span> indicate a quest that can be started, but not completed within your chunks.</div><hr /><div>Quests in <span style="color:grey">grey</span> indicate a quest that cannot be started yet.</div></span></span></div>`);
                 Object.keys(chunkInfo['quests']).filter(quest => { return quest === 'break' || quest === 'break2' || questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) || (questFilterType ==='rollable' && rollableQuests.hasOwnProperty(quest)) }).forEach((quest) => {
                     if (quest === 'break' || quest === 'break2') {
@@ -9000,14 +9051,14 @@ let viewQuestChunks = function(encodedQuest) {
 
     getAdditionalQuestChunks(quest).forEach(chunk => {
         tempChunks['questHighlight'][chunk] = chunk;
-    });
+    }); 
     closeQuestSteps();
     closeHighest2();
 
     $('.pick-quest').hide();
     // $('.unlock-chunks').show().click(() => {
     //     $('.pick-quest').show();
-    //     $('.unlock-chunks').hide().off('click');
+    //     $('.unlock-chunks').hide().off('click'); 
     //     if (!!tempChunks['questHighlight']) {
     //         delete tempChunks['questHighlight'];
     //     }
@@ -9020,14 +9071,14 @@ let lockAllChunks = function() {
     setData();
     drawCanvas();
 }
-
+               
 let getAdditionalQuestChunks = function(quest) {
     switch (quest) {
         case 'Dragon Slayer I': return ['11315']
         case 'Dragon Slayer II': return ['11821', '13620', '13621', '13876', '13877', '15164']
         case 'The Restless Ghost': return ['12849']
         case 'Client of Kourend': return ['5944']
-        case 'The Ascent of Arceuus': return ['5178']
+        case 'The Ascent of Arceuus': return ['5178']   
         case 'The Tourist Trap': return ['12847']
         case 'Nature Spirit': return ['13619']
         case 'Darkness of Hallowvale': return ['14388']
@@ -9081,7 +9132,7 @@ let passiveLockedChange = function() {
     let val2 = $('#max-skill-input').val();
     if (!!val && !isNaN(parseInt(val)) && parseInt(val) >= 0 && parseInt(val) <= 99 && parseInt(val) % 1 === 0 && !!val2 && !isNaN(parseInt(val2)) && parseInt(val2) >= 0 && parseInt(val2) <= 99 && parseInt(val2) % 1 === 0) {
         $('.passive-skill-proceed').removeClass('disabled');
-    } else {
+    } else { 
         $('.passive-skill-proceed').addClass('disabled');
     }
 }
