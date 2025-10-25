@@ -219,7 +219,7 @@ button {
 }
 
 .box.locked .icon::before {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f129";
     color: rgba(0, 255, 255, .75);
     position: absolute;
@@ -244,6 +244,11 @@ button {
 @keyframes glowing {
     0%, 100% { box-shadow: 0 0 10px black; }
     50% { box-shadow: 0 0 30px black; }
+}
+
+@keyframes glowing-yellow {
+    0%, 100% { box-shadow: 0 0 10px yellow; }
+    50% { box-shadow: 0 0 30px yellow; }
 }
 
 .menu {
@@ -645,16 +650,18 @@ button.menu2 {
     -ms-transition: background-color 1000ms ease-in-out;
     transition: background-color 1000ms ease-in-out;
     border-bottom: solid 1px;
+    height: 8.25%;
+    overflow: clip;
 }
 
 .infoid.new {
-    background-color:  var(--colorFlash);
+    background-color: var(--colorFlash);
 }
 
 #chunkinfo-sidebar-container {
     float: left;
     height: 85%;
-    overflow: auto;
+    overflow: hidden;
     width: 38%;
     margin-right: 5px;
     border-right: solid;
@@ -662,6 +669,10 @@ button.menu2 {
     font-size: min(1.33vw, 18px);
     background-color: var(--color1);
     border-right-width: 1px;
+}
+
+.mobile #chunkinfo-sidebar-container {
+    font-size: 16px;
 }
 
 #chunkinfo-sidebar-container > div {
@@ -764,6 +775,16 @@ button.menu2 {
     cursor: pointer;
     -webkit-transition-duration: 0.4s;
     transition-duration: 0.4s;
+}
+
+.map-marker-btn.notice-me {
+    animation: glowing-yellow 750ms infinite;
+}
+
+.map-marker-btn.notice-me i {
+    -webkit-text-stroke-width: 1px;
+    -webkit-text-stroke-color: black;
+    color: yellow;
 }
 
 .map-marker-btn:hover {
@@ -914,58 +935,6 @@ button.menu2 {
     background-color: rgb(225, 225, 225);
     color: var(--colorText);
     cursor: not-allowed;
-}
-
-.username {
-    margin-top: 25px;
-    font-size: 2vw;
-    border: solid;
-    border-width: 1px;
-}
-
-#highscoreoptin {
-    border: 2px solid rgb(50, 50, 150);
-    background-color: var(--colorLink);
-    color: white;
-    margin-bottom: 20px;
-    margin-top: 20px;
-    height: 4vw;
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-around;
-    line-height: .75vw;
-}
-
-#highscoreoptin:hover {
-    background-color: rgb(75, 75, 225);
-}
-
-#highscoreoptin:disabled {
-    border: 2px solid var(--color8);
-    background-color: rgb(225, 225, 225);
-    color: var(--colorText);
-    cursor: not-allowed;
-}
-
-#populateButton {
-    text-decoration: none;
-}
-
-#highscoreoptin2 {
-    border: 2px solid rgb(50, 50, 150);
-    background-color: var(--colorLink);
-    color: white;
-    margin-bottom: 20px;
-    margin-top: 20px;
-    height: 4vw;
-    display: inline-flex;
-    align-items: center;
-    justify-content: space-around;
-    line-height: .75vw;
-}
-
-#highscoreoptin2:hover {
-    background-color: rgb(75, 75, 225);
 }
 
 .highest {
@@ -1380,6 +1349,17 @@ button.menu2 {
     margin-bottom: 100px;
 }
 
+.mobile .content10 {
+    min-width: 100vw;
+    box-shadow: none;
+    border: none;
+    top: 0px;
+    position: absolute;
+    margin: auto;
+    left: 0px;
+    min-height: 100vh;
+}
+
 #searchMaps {
     margin-top: 10px;
     margin-left: 20px;
@@ -1425,6 +1405,93 @@ button.menu2 {
 .a404-sub-body {
     text-align: left;
     padding: 0px 20px;
+}
+
+#pools-menu:not(.mobile) {
+    overflow-y: auto;
+    height: 100vh;
+    margin-top: 0px;
+    position: absolute;
+    width: 100%;
+    top: 0px;
+    padding-top: 20px;
+}
+
+#pools-menu .title i {
+    font-size: 2.5vw;
+    transition-duration: .5s;
+}
+
+.mobile#pools-menu .title i {
+    font-size: 7.5vw;
+}
+
+#pools-menu .title i:hover {
+    color: var(--colorLink);
+}
+
+.content12a, .content12b {
+    border: solid;
+    width: 60%;
+    min-width: 500px;
+    max-width: 750px;
+    margin: auto;
+    text-align: center;
+    margin-top: 2vh;
+    box-shadow: 3px 3px 3px 3px rgba(0, 0, 0, 150);
+    background-color: var(--color6);
+    font-size: 18px;
+    overflow-y: auto;
+    margin-bottom: 50px;
+}
+
+.content12b {
+    margin-bottom: 100px;
+}
+
+.content12a .subtitle, .content12b .subtitle {
+    display: none;
+}
+
+.mobile .content12a {
+    min-width: 100vw;
+    box-shadow: none;
+    border-width: 2px 0px 2px 0px;
+    top: 0px;
+    position: absolute;
+    margin: auto;
+    left: 0px;
+    max-height: 50%;
+}
+
+.mobile .content12b {
+    min-width: 100vw;
+    box-shadow: none;
+    border-width: 2px 0px 2px 0px;
+    top: 50%;
+    position: absolute;
+    margin: auto;
+    left: 0px;
+    max-height: 50%;
+}
+
+.pools-list-loading {
+    padding: 100px;
+}
+
+.pools-list > table {
+    margin: auto;
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.pools-list tr:has(th) {
+    background-color: var(--color8);
+    border-top: solid 2px black;
+}
+
+.pools-list tr:nth-child(2n+1) {
+    background-color: var(--color1);
 }
 
 .mobile #page8 {
@@ -1901,6 +1968,19 @@ input#searchPlayerMaps {
     background-color: var(--color6);
 }
 
+.entry-content-2 {
+    position: fixed;
+    border: solid;
+    text-align: center;
+    box-shadow: 3px 3px 3px 3px rgba(0, 0, 0, 150);
+    background-color: var(--color6);
+    margin-top: 30px;
+}
+
+.entry-content-2 > div {
+    padding: 15px;
+}
+
 .import-content {
     position: absolute;
     z-index: 9998 !important;
@@ -2224,6 +2304,11 @@ input#searchPlayerMaps {
     padding: 10px;
 }
 
+.theme-button-container {
+  display: grid !important;
+  grid-template-columns: repeat(5, 20%);
+}
+
 .setting .theme-button {
     width: 100px;
     font-size: 20px;
@@ -2307,6 +2392,23 @@ input#searchPlayerMaps {
 
 .setting .theme-button.autumn:hover {
     color: rgb(154, 15, 55);
+}
+
+.setting .theme-button.voyage {
+    color: rgb(167, 217, 239);
+    background-color: rgb(5, 20, 26);
+}
+
+.setting .theme-button.voyage:hover {
+    color: rgb(34, 182, 255);
+}
+
+.disabled-neighbors {
+    filter: brightness(0.5);
+}
+
+.neighbors-outer {
+    display: flex;
 }
 
 .item {
@@ -2475,10 +2577,6 @@ input#searchPlayerMaps {
 }
 
 .gopatreon {
-    transition-duration: .5s;
-    cursor: pointer;
-    top: 4px;
-    font-size: 44px;
     color: #f96854;
     -webkit-text-fill-color: #f96854 !important;
     -webkit-text-stroke-width: 3px !important;
@@ -2487,7 +2585,7 @@ input#searchPlayerMaps {
 
 .gopatreon:hover {
     color: var(--colorLink);
-    -webkit-text-stroke-color: rgb(50, 50, 205) !important;
+    -webkit-text-stroke-color: var(--colorLink) !important;
 }
 
 .gosearch {
@@ -2651,8 +2749,12 @@ input#searchPlayerMaps {
     color: inherit;
 }
 
-.challenge.doubletab {
+.challenge.doubletab:not(.not-doubletab) {
     margin-left: 12px;
+}
+
+.challenge.searchhide {
+    display: none;
 }
 
 .panel-areas > div {
@@ -2719,6 +2821,31 @@ input#searchPlayerMaps {
 
 .panel-backlog .burger {
     position: unset;
+}
+
+.burger > i.fa-sliders-h {
+    position: relative;
+}
+
+.burger-star {
+    position: absolute;
+    font-size: 10px;
+    right: -5px;
+    top: -4px;
+    color: var(--color1);
+    -webkit-text-stroke-width: 1px;
+    -webkit-text-stroke-color: var(--colorText);
+}
+
+.alteratives-star {
+    color: var(--color1);
+    -webkit-text-stroke-width: 1px;
+    -webkit-text-stroke-color: var(--colorText);
+    float: right;
+}
+
+.active-context-menu-alternatives {
+    display: none;
 }
 
 .exp {
@@ -2836,12 +2963,20 @@ input#searchPlayerMaps {
     background-color: var(--color2);
 }
 
+.question-help:hover {
+    color: var(--colorLink);
+}
+
 .help {
     position: absolute;
     right: 0;
-    margin-right: 15px;
+    margin-right: 5px;
     color: var(--colorTextAlt);
     display: none;
+}
+
+.help > span > span {
+    padding: 5px;
 }
 
 .help2 {
@@ -2852,67 +2987,94 @@ input#searchPlayerMaps {
     color: var(--colorLink);
 }
 
-.help .tooltiptext {
-    visibility: hidden;
-    width: 220px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px 0;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
-    top: 5px;
-    left: 150%;
+.help2 > span > span {
+    padding: 8px;
 }
 
-.help:hover .tooltiptext {
-    visibility: visible;
-}
-
-.help2 .tooltiptext {
-    visibility: hidden;
-    width: 220px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px 0;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
-    top: 5px;
-    left: 150%;
-}
-
-.help2:hover .tooltiptext {
-    visibility: visible;
-}
-
-#myModal43.mobile .section-help {
+#chunkSectionPickerModal.mobile .section-help {
     display: none;
-}
-
-.section-help .tooltiptext {
-    visibility: hidden;
-    width: 300px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
 }
 
 .section-help:hover {
     color: var(--colorLink);
 }
 
-.section-help:hover .tooltiptext {
-    visibility: visible;
+.tooltip-base-el {
+    margin: 5px;
+    pointer-events: all;
+}
+
+label .tooltip-base-el:active {
+    pointer-events: none;
+}
+
+.neighbors-question-outer {
+    display: inline;
+    margin: 5px;
+    pointer-events: all;
+}
+
+.neighbors-question:hover {
+    cursor: pointer;
+    color: var(--colorLink);
+}
+
+.custom-tooltiptext {
+    visibility: hidden;
+    width: 220px;
+    background-color: var(--color2);
+    color: var(--colorText);
+    text-align: center;
+    border: 1px var(--colorText) solid;
+    font-size: 14px;
+    position: absolute;
+    z-index: 99999;
+    padding: 5px;
+    pointer-events: none;
+}
+
+.right-tooltip::after {
+  content: " ";
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  margin-top: -7px;
+  border-width: 7px;
+  border-style: solid;
+  border-color: transparent var(--colorText) transparent transparent;
+}
+
+.left-tooltip::after {
+  content: " ";
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  margin-top: -7px;
+  border-width: 7px;
+  border-style: solid;
+  border-color: transparent transparent transparent var(--colorText);
+}
+
+.top-tooltip::after {
+  content: " ";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -7px;
+  border-width: 7px;
+  border-style: solid;
+  border-color: var(--colorText) transparent transparent transparent;
+}
+
+.bottom-tooltip::after {
+  content: " ";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  margin-left: -7px;
+  border-width: 7px;
+  border-style: solid;
+  border-color: transparent transparent var(--colorText) transparent;
 }
 
 .quest-question-outer {
@@ -2920,28 +3082,9 @@ input#searchPlayerMaps {
     margin: 5px;
 }
 
-.quest-question .tooltiptext {
-    visibility: hidden;
-    width: 220px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px 0;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
-    margin: 25px -15px;
-    padding: 5px;
-}
-
 .quest-question:hover {
     cursor: pointer;
     color: var(--colorLink);
-}
-
-.quest-question:hover .tooltiptext {
-    visibility: visible;
 }
 
 .diary-question-outer {
@@ -2949,43 +3092,9 @@ input#searchPlayerMaps {
     margin: 5px;
 }
 
-.diary-question .tooltiptext {
-    visibility: hidden;
-    width: 220px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px 0;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
-    margin: 25px -15px;
-    padding: 5px;
-}
-
 .diary-question:hover {
     cursor: pointer;
     color: var(--colorLink);
-}
-
-.diary-question:hover .tooltiptext {
-    visibility: visible;
-}
-
-.slayermasterinfo-question .tooltiptext {
-    visibility: hidden;
-    width: 220px;
-    background-color: var(--color2);
-    color: var(--colorText);
-    text-align: center;
-    border: 1px var(--colorText) solid;
-    padding: 5px 0;
-    font-size: 14px;
-    position: absolute;
-    z-index: 1;
-    margin: 25px -15px;
-    padding: 5px;
 }
 
 .slayermasterinfo-question:hover {
@@ -2993,8 +3102,8 @@ input#searchPlayerMaps {
     color: var(--colorLink);
 }
 
-.slayermasterinfo-question:hover .tooltiptext {
-    visibility: visible;
+.slayerlock-question:hover {
+    color: var(--colorLink);
 }
 
 .expand {
@@ -3114,20 +3223,20 @@ input#searchPlayerMaps {
     -webkit-box-sizing: border-box;
 }
 
-#myModal2 > .modal-content.noscroll {
+#challengeDetailsModal > .modal-content.noscroll {
     height: 42%;
 }
 
-#myModal3 > .modal-content.noscroll {
+#backlogNotesModal > .modal-content.noscroll {
     height: 55%;
     width: 35%;
 }
 
-#myModal4:not(.mobile) {
+#rulesModal:not(.mobile) {
     padding-top:16vh !important;
 }
 
-#myModal4 > .modal-content {
+#rulesModal > .modal-content {
     height: 60%;
     width: 55%;
     background-color: var(--color1);
@@ -3138,117 +3247,118 @@ input#searchPlayerMaps {
     height: 25%;
 }
 
-#myModal > .modal-content {
+#manualTasksModal > .modal-content {
     height: 60%;
     width: 45%;
 }
 
-#myModal48 > .modal-content {
+#userTasksListModal > .modal-content {
     height: 60%;
     width: 45%;
 }
 
-#myModal8 > .modal-content {
-    height: 25%;
-    width: 25%;
-    margin-top: 1.5%;
-}
-
-#myModal10 > .modal-content {
+#searchModal > .modal-content {
     height: 50%;
     width: 35%;
 }
 
-#myModal11 > .modal-content {
+#searchDetailsModal > .modal-content {
     margin-top: -2.5%;
     width: 30%;
     height: 40%;
 }
 
-#myModal12 > .modal-content {
+#highestModal > .modal-content {
     height: 67%;
     width: 45%;
     margin-top: -5%;
 }
 
-#myModal12_2 > .modal-content {
+#slotUpgradeModal > .modal-content {
+    height: 85%;
+    width: 45%;
+    margin-top: -10%;
+}
+
+#highest2Modal > .modal-content {
     height: 67%;
     width: 45%;
     margin-top: -5%;
 }
 
-#myModal13 > .modal-content {
+#methodsModal > .modal-content {
     height: 55%;
     width: 35%;
     margin-top: -2.5%;
 }
 
-#myModal14 > .modal-content {
+#manualCompleteModal > .modal-content {
     height: 25%;
     width: 25%;
     margin-top: 1.5%;
 }
 
-#myModal15 > .modal-content {
+#addEquipmentModal > .modal-content {
     height: 60%;
     width: 40%;
     margin-top: -2.5%;
 }
 
-#myModal16 > .modal-content {
+#stickerModal > .modal-content {
     height: 50%;
     width: 35%;
 }
 
-#myModal30 > .modal-content {
+#xpRewardModal > .modal-content {
     height: 40%;
     width: 35%;
 }
 
-#myModal29 > .modal-content {
-    height: 50%;
+#introModal > .modal-content {
+    height: 66%;
     width: 35%;
+    margin-top: -2.5%;
 }
 
-#myModal17 > .modal-content {
+#backlogSourcesModal > .modal-content {
     height: 60%;
     width: 40%;
     margin-top: -2.5%;
 }
 
-#myModal18:not(.mobile), #myModal46:not(.mobile) {
+#chunkHistoryModal:not(.mobile), #customizeTopbarModal:not(.mobile) {
     padding-top: 16vh !important;
 }
 
-#myModal18 > .modal-content, #myModal46 > .modal-content {
+#chunkHistoryModal > .modal-content, #customizeTopbarModal > .modal-content {
     height: 60%;
     width: 45%;
     background-color: var(--color1);
     color: var(--colorText);
 }
 
-#myModal18 > .modal-content:not(.mobile), #myModal46 > .modal-content:not(.mobile) {
+#chunkHistoryModal:not(.mobile) > .modal-content, #customizeTopbarModal:not(.mobile) > .modal-content {
     min-width: 650px;
 }
 
-#myModal26:not(.mobile) {
+#friendsListModal:not(.mobile) {
     padding-top: 16vh !important;
 }
 
-#myModal26 > .modal-content {
+#friendsListModal > .modal-content {
     height: 60%;
     width: 45%;
     background-color: var(--color1);
     color: var(--colorText);
 }
 
-#myModal21 > .modal-content {
+#manuallyAddStuffModal > .modal-content {
     height: 60%;
     width: 40%;
     margin-top: -2.5%;
 }
 
-#myModal23 > .modal-content {
+#fancyRollModal > .modal-content {
     height: 70%;
     width: 40%;
     margin-top: -5%;
@@ -3266,33 +3376,40 @@ input#searchPlayerMaps {
     color: var(--colorText);
 }
 
-#myModal42 > .modal-content {
+#manualAreasModal > .modal-content {
     height: 60%;
     width: 45%;
     background-color: var(--color1);
     color: var(--colorText);
 }
 
-#myModal43 > .modal-content {
+#chunkSectionsModal > .modal-content {
     height: 60%;
     width: 45%;
     background-color: var(--color1);
     color: var(--colorText);
 }
 
-#myModal32 > .modal-content {
+#chunkSectionPickerModal > .modal-content {
+    height: 60%;
+    width: 45%;
+    background-color: var(--color1);
+    color: var(--colorText);
+}
+
+#slayerMasterInfoModal > .modal-content {
     margin-top: -4.5%;
     width: 30%;
     height: 65%;
 }
 
-#myModal33 > .modal-content {
+#doableClueStepsModal > .modal-content {
     margin-top: -4.5%;
     width: 40%;
     height: 65%;
 }
 
-#myModal34 > .modal-content {
+#clueChunksModal > .modal-content {
     margin-top: -4.5%;
     width: 40%;
     height: 65%;
@@ -3340,6 +3457,18 @@ input#searchPlayerMaps {
     margin-bottom: 10px;
     width: 35%;
     font-size: 2vh;
+}
+
+#searchActiveTasks {
+    margin-bottom: 5px;
+    font-size: min(1.5vw, 14.5px);
+    padding: 3px;
+    width: 85%;
+    margin-right: 10px;
+}
+
+.mobile #searchActiveTasks {
+    font-size: 3vw;
 }
 
 .usertasks-list-data {
@@ -3397,6 +3526,27 @@ input#searchPlayerMaps {
 }
 
 .open-manual-outer > i {
+    margin-right: 5px;
+}
+
+.open-checkoff-container:not(.mobile-item) {
+    border-top: 1px solid;
+    display: none;
+    font-size: min(1.75vw, 2.75vh, 26px);
+}
+
+.open-checkoff {
+    cursor: pointer;
+    text-decoration: underline;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+}
+
+.open-checkoff:hover {
+    color: var(--colorLink);
+}
+
+.open-checkoff > i {
     margin-right: 5px;
 }
 
@@ -3643,6 +3793,35 @@ input#searchPlayerMaps {
     background-color: var(--color3);
 }
 
+.trainingmethods-context-menu {
+    display: none;
+    z-index: 1000;
+    position: absolute;
+    overflow: hidden;
+    border: 1px solid var(--color2);
+    white-space: nowrap;
+    font-family: sans-serif;
+    background: var(--color1);
+    color: var(--colorText);
+    border-radius: 5px;
+    padding: 0;
+    z-index: 99999;
+    max-width: 250px;
+}
+
+.trainingmethods-context-menu li {
+    padding: 8px 12px;
+    cursor: pointer;
+    list-style-type: none;
+    transition: all .3s ease;
+    user-select: none;
+    white-space: initial;
+}
+
+.trainingmethods-context-menu li:hover {
+    background-color: var(--color3);
+}
+
 .details-back {
     font-size: 20px;
     position: absolute;
@@ -3729,6 +3908,10 @@ input#searchPlayerMaps {
     position: relative;
 }
 
+.alt-challenge .link {
+    pointer-events: all;
+}
+
 .overlays-title {
     font-size: min(10vw, 40px);
     padding-left: 10px;
@@ -3803,7 +3986,7 @@ input#searchPlayerMaps {
 }
 
 .add-item {
-    margin: 3px;
+    margin: 11px;
     padding: 2px;
     padding-left: 5px;
     font-size: 3.25vh;
@@ -4001,12 +4184,12 @@ input#searchPlayerMaps {
     padding-right: 10px;
 }
 
-.modal-content:not(.mobile) .rules-subdata:not(.page2) {
+#rulesModal:not(.mobile) .rules-subdata:not(.page2) {
     width: 75%;
     margin: auto;
 }
 
-.modal-content:not(.mobile) .rules-subdata.page2 {
+#rulesModal:not(.mobile) .rules-subdata.page2 {
     width: 64%;
     right: 0px;
     position: absolute;
@@ -4376,6 +4559,21 @@ input#searchChunkSections {
     text-align: center;
 }
 
+.chunk-section-canvas-spinner {
+    font-size: 70px;
+    display: flex;
+    position: absolute;
+    margin: 61px;
+}
+
+.chunk-section-picker-block-outer {
+    display: flex;
+}
+
+.chunk-section-picker-block {
+    width: 50%;
+}
+
 .chunk-section-picker-data > .results {
     display: flex;
     justify-content: center;
@@ -4387,6 +4585,7 @@ input#searchChunkSections {
 .chunk-section-picker-chunk-id {
     font-weight: bold;
     font-size: 36px;
+    margin-bottom: 10px;
 }
   
 .chunk-section-picker-container {
@@ -4397,64 +4596,70 @@ input#searchChunkSections {
 }
 
 .chunk-section-picker-btns {
-    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     align-items: center;
     text-align: center;
+    margin-top: -2px;
 }
 
 .section-btn {
+    padding: 2px 4px;
+}
+
+.section-btn-inner {
     font-weight: normal;
     border: solid 1px var(--colorText);
-    margin: 5px;
     padding: 2px;
-    cursor: pointer;
     font-size: min(4vw, 24px);
-    -webkit-transition-duration: 0.4s;
-    transition-duration: 0.4s;
+    -webkit-transition-duration: 0.2s;
+    transition-duration: 0.2s;
     -webkit-user-select: none;
     -ms-user-select: none;
     user-select: none;
 }
 
-.section-btn:not(.locked):hover {
+.section-btn select {
+    font-size: min(2vw, 16px);
+    height: 27px;
+    margin: 1px;
+    vertical-align: text-top;
+    color: black;
+}
+
+.section-btn:not(.locked):hover .section-btn-inner {
     background-color: var(--color3);
 }
 
-.section-btn.locked {
-    cursor: not-allowed;
-}
-
-.green-section-btn {
+.green-section-btn .section-btn-inner {
     background-color: rgb(30, 100, 30);
 }
 
-.green-section-btn:not(.locked):hover {
+.green-section-btn:not(.locked):hover .section-btn-inner {
     background-color: rgb(15, 150, 15);
 }
 
-.green-section-btn.selected-area {
+.green-section-btn.selected-area .section-btn-inner {
     background-color: rgb(15, 150, 15);
 }
 
-.green-section-btn.selected-area:hover {
+.green-section-btn.selected-area:hover .section-btn-inner {
     background-color: rgb(30, 100, 30);
 }
 
-.red-section-btn {
+.red-section-btn .section-btn-inner {
     background-color: rgb(100, 30, 30);
 }
 
-.red-section-btn:not(.locked):hover {
+.red-section-btn:not(.locked):hover .section-btn-inner {
     background-color: rgb(150, 15, 15);
 }
 
-.red-section-btn.selected-area {
+.red-section-btn.selected-area .section-btn-inner {
     background-color: rgb(150, 15, 15);
 }
 
-.red-section-btn.selected-area:hover {
+.red-section-btn.selected-area:hover .section-btn-inner {
     background-color: rgb(100, 30, 30);
 }
 
@@ -4489,7 +4694,7 @@ input#searchChunkSections {
     background-color: rgb(15, 150, 15);
 }
 
-#myModal4 > .modal-content {
+#rulesModal > .modal-content {
     max-width: 750px;
 }
 
@@ -4603,6 +4808,10 @@ input#searchChunkSections {
     margin: 25px;
 }
 
+.mobile #canvas-graph {
+    width: 85%;
+}
+
 .average-rolltime-title {
     text-align: center;
     margin-bottom: 25px;
@@ -4648,66 +4857,55 @@ input#searchChunkSections {
     margin: 10px;
 }
 
-#myModal7 > .modal-content {
+#settingsModal > .modal-content {
     height: 60%;
-    width: 45%;
+    width: 55%;
     background-color: var(--color1);
-    max-width: 600px;
+    max-width: 750px;
 }
 
-#myModal22 > .modal-content {
+#constructionLockModal > .modal-content {
     max-width: 400px;
     height: 35%;
 }
 
-#myModal37 > .modal-content {
+#missingQuestModal > .modal-content {
     max-width: 400px;
     height: 35%;
 }
 
-#myModal38 > .modal-content {
-    height: 40%;
+#miscellaneousActionsModal > .modal-content {
+    height: 50%;
     width: 25%;
-    margin-top: 1.5%;
 }
 
-#myModal28 > .modal-content {
+#passiveLevelModal > .modal-content {
     max-width: 450px;
     height: 52%;
     overflow-y: auto;
 }
 
-#myModal5 > .modal-content {
+#rulesPresetModal > .modal-content {
     max-width: 400px;
 }
 
-#myModal49 > .modal-content {
+#deleteUserTaskWarningModal > .modal-content {
     max-width: 400px;
 }
 
-#myModal45 > .modal-content {
+#rulesImportModal > .modal-content {
     max-width: 400px;
     height: 35%;
 }
 
-#myModal47 > .modal-content {
+#userTaskModal > .modal-content {
     height: 60%;
     width: 40%;
     margin-top: -5%;
 }
 
-#myModal40 > .modal-content {
+#exitSandboxWarningModal > .modal-content {
     max-width: 400px;
-}
-
-#myModal6 > .modal-content {
-    max-width: 400px;
-}
-
-#myModal9 > .modal-content {
-    height: 25%;
-    width: 25%;
-    margin-top: 1.5%;
 }
 
 .preset-title {
@@ -5092,6 +5290,10 @@ input#searchChunkSections {
     border-bottom: solid 1px;
 }
 
+.mobile .usertasks-title {
+    font-size: 3.5vh;
+}
+
 .usertasks-subtitle {
     margin: 5px 15px 15px 15px;
     background-color: var(--color3);
@@ -5099,6 +5301,10 @@ input#searchChunkSections {
     text-align: center;
     padding: 5px;
     border-radius: 5px;
+}
+
+.mobile .usertasks-subtitle {
+    font-size: 2.5vh;
 }
 
 .usertasks-data > div {
@@ -5126,10 +5332,18 @@ input#searchChunkSections {
     font-size: min(2vw, 24px);
 }
 
+.mobile #usertasks-dropdown-container {
+    font-size: 3.5vh;
+}
+
 #usertasks-skill-dropdown {
     font-size: min(2vw, 24px);
     width: 200px;
     text-align: center;
+}
+
+.mobile #usertasks-skill-dropdown {
+    font-size: 3vh;
 }
 
 .usertasks-level-input {
@@ -5137,9 +5351,17 @@ input#searchChunkSections {
     margin: 10px 0px;
 }
 
+.mobile .usertasks-level-input {
+    font-size: 3.5vh;
+}
+
 .usertasks-level-input > input {
     font-size: min(2vw, 24px);
     text-align: center;
+}
+
+.mobile .usertasks-level-input > input {
+    font-size: 3vh;
 }
 
 .usertasks-name-input {
@@ -5147,10 +5369,18 @@ input#searchChunkSections {
     margin: 10px 0px;
 }
 
+.mobile .usertasks-name-input {
+    font-size: 3.5vh;
+}
+
 .usertasks-name-input > input {
     font-size: min(2vw, 24px);
     width: 80%;
     text-align: center;
+}
+
+.mobile .usertasks-name-input > input {
+    font-size: 3vh;
 }
 
 .usertasks-cancel {
@@ -5201,6 +5431,46 @@ input#searchChunkSections {
     height: 85%;
 }
 
+.slayer-locking-title {
+  font-size: 32px;
+  text-align: center;
+  margin-bottom: 5px;
+}
+
+.slayerlock-question-outer {
+  text-align: center;
+  color: var(--colorLink);
+}
+
+.slayer-section {
+  width: 90%;
+  display: block;
+  border: solid 1px var(--colorQuestBorderText);
+  border-radius: 5px;
+  padding: 2px;
+  background-color: var(--color3);
+  position: relative;
+  margin: auto;
+}
+
+.slayer-section-2 {
+    margin-bottom: 20px;
+}
+
+.slayer-section-split {
+    margin: 15px 0;
+}
+
+.slayer-locking-data {
+  margin: 10px;
+  font-size: 26px;
+  text-align: center;
+}
+
+.slayer-locking-task a {
+    color: var(--colorLink);
+}
+
 .slayer-locked-data > div {
     float: right;
     margin-right: 10px;
@@ -5209,16 +5479,13 @@ input#searchChunkSections {
     height: 15%;
 }
 
-#slayer-locked-dropdown-container {
-    text-align: center;
-    position: absolute;
-    width: 100%;
-    top: 45%;
-}
-
 #slayer-locked-dropdown {
     font-size: 2.65vh;
     width: 200px;
+}
+
+#slayer-locked-level-input, #slayer-locked-task-dropdown {
+    font-size: 20px;
 }
 
 #slayer-locked-input-container {
@@ -5290,8 +5557,13 @@ input#searchChunkSections {
 }
 
 .slayer-table-wrapper {
-    margin-bottom: 30px;
+    margin-top: 20px;
+    margin-bottom: 15px;
     display: block;
+}
+
+.slayer-table-wrapper .row {
+    border-color: var(--colorText) !important;
 }
 
 .calc-slayer-tasks-button {
@@ -5397,6 +5669,87 @@ input#searchChunkSections {
 }
 
 .construction-locked-proceed:not(.disabled):hover {
+    background-color: rgb(50, 175, 50);
+}
+
+.questchunks-title {
+    font-size: min(8vw, 28px);
+    font-weight: bold;
+    padding-top: 0px;
+    max-height: 15%;
+    min-height: 15%;
+    line-height: 5vh;
+    text-align: center;
+    background-color: var(--color2);
+    overflow-y: hidden;
+}
+
+.questchunks-subtitle {
+    padding: 0px 15px;
+    background-color: var(--color1);
+    font-size: min(5vw, 16px);
+    text-align: center;
+    border-top: solid 1px;
+    height: 25%;
+}
+
+.questchunks-body {
+    padding: 0px 15px;
+    background-color: var(--color1);
+    font-size: min(5vw, 16px);
+    text-align: center;
+    height: 35%;
+    padding-bottom: 20%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.questchunks-body-inner {
+    width: 100%;
+}
+
+.questchunks-prerow {
+    font-size: min(6vw, 22px);
+    font-weight: bold;
+}
+
+.questchunks-row {
+    border: solid 1px var(--color1);
+    border-radius: 5px;
+    margin: auto;
+    padding: 7px;
+    background-color: var(--color3);
+    width: 80%;
+}
+
+.questchunks-data > div {
+    float: right;
+    margin-right: 10px;
+    margin-top: -7vh;
+    display: flex;
+    height: 15%;
+}
+
+.questchunks-cancel {
+    padding: 10px;
+    font-size: 2vh;
+    margin-right: 10px;
+    cursor: pointer;
+}
+
+.questchunks-proceed {
+    border: solid 1px black;
+    background-color: rgb(75, 200, 75);
+    padding: 1vh;
+    color: white;
+    font-size: 2vh;
+    cursor: pointer;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+}
+
+.questchunks-proceed:not(.disabled):hover {
     background-color: rgb(50, 175, 50);
 }
 
@@ -5531,6 +5884,10 @@ input#searchChunkSections {
     transition-duration: 0.4s;
 }
 
+.marker.hide-marker {
+    display: none !important;
+}
+
 .marker:hover {
     background-color: var(--color8);
 }
@@ -5596,6 +5953,14 @@ input#searchChunkSections {
 .results .topline {
     font-size: 32px;
 }
+
+.pools-list .results .topline {
+    border-top: solid 1px;
+    width: 100%;
+    display: block;
+    margin-top: 10px;
+    padding: 10px 0px;
+  }
 
 .results .bottomline {
     font-size: 18px;
@@ -5803,6 +6168,26 @@ input#searchChunks {
 }
 
 .double-search-icon:hover {
+    color: var(--colorTextAlt);
+}
+
+.double-bis-icon-container {
+    position: absolute;
+    right: 5px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.double-bis-icon-container > span {
+    cursor: pointer;
+    margin-left: 5px;
+}
+
+.bis-upgrades {
+  color: var(--colorLink);
+}
+
+.double-bis-icon-container > span:hover {
     color: var(--colorTextAlt);
 }
 
@@ -6042,7 +6427,7 @@ input#searchChunks {
     padding: 10px;
 }
 
-.highest-data .double-search-icon {
+.highest-data .double-bis-icon-container, .bis-upgrades-data .double-search-icon {
     font-size: 24px;
 }
 
@@ -6101,19 +6486,30 @@ input#searchChunks {
     font-size: min(10vw, 36px);
     font-weight: bold;
     padding-top: 0px;
-    max-height: 15%;
-    min-height: 15%;
+    max-height: 10%;
+    min-height: 10%;
     line-height: 5.5vh;
     text-align: center;
     background-color: var(--color1);
 }
 
-.clipboard-data, .clipboard-data-2, .clipboard-data-3 {
+.clipboard-subtitle {
+    font-size: min(1vw, 14px);
+    font-weight: bold;
+    padding-top: 0px;
+    max-height: 5%;
+    min-height: 5%;
+    line-height: 2vh;
+    text-align: center;
+    background-color: var(--color1);
+}
+
+.clipboard-data, .clipboard-data-2, .clipboard-data-3, .clipboard-data-4, .clipboard-data-5 {
     margin: 0px 15px;
     font-size: 2vh;
     display: flex;
     align-items: center;
-    height: 20%;
+    height: 14%;
     justify-content: center;
     position: relative;
 }
@@ -6182,6 +6578,25 @@ input#searchChunks {
     background-color: rgb(195, 80, 80);
 }
 
+#equipment-clipboard-button {
+    background-color: rgb(175, 45, 185);
+    font-size: 2.2vh;
+    color: white;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin: 10px;
+    padding: 5px 10px;
+}
+
+#equipment-clipboard-button:hover {
+    background-color: rgb(140, 10, 150);
+}
+
 #plugin-clipboard-button {
     background-color: rgb(0, 165, 165);
     width: 250px;
@@ -6225,6 +6640,25 @@ input#searchChunks {
     cursor: not-allowed;
 }
 
+#fullmap-clipboard-button {
+    background-color: rgb(195, 195, 0);
+    width: 250px;
+    font-size: 2.7vh;
+    color: white;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin: 10px;
+}
+
+#fullmap-clipboard-button:hover {
+    background-color: rgb(165, 165, 0);
+}
+
 .clipboard-data-2 i {
     cursor: pointer;
     -webkit-transition-duration: 0.4s;
@@ -6234,6 +6668,10 @@ input#searchChunks {
 
 .clipboard-data-2 i:hover {
     color: var(--colorLink);
+}
+
+#clipboard-data-5 {
+    margin-top: 10px;
 }
 
 .modal-content.mobile .style-button {
@@ -6263,7 +6701,24 @@ input#searchChunks {
     grid-template-columns: min-content auto;
 }
 
-.style-body .row {
+.bis-upgrades-title {
+    font-size: 3.9vh;
+    font-weight: bold;
+    padding-top: 0px;
+    max-height: 7%;
+    min-height: 7%;
+    line-height: 5.5vh;
+    text-align: center;
+    background-color: var(--color2);
+}
+
+.bis-upgrades-data {
+    height: 90%;
+    overflow: auto;
+    margin-top: 3.75%;
+}
+
+.style-body .row, .bis-upgrades-data .row {
     display: flex;
     align-items: center;
     border: solid 1px var(--color1);
@@ -6272,14 +6727,28 @@ input#searchChunks {
     padding: 2px;
     padding-left: 5px;
     background-color: var(--color3);
-    width: 50%;
+    width: 60%;
     margin-left: auto;
     margin-right: auto;
     position: relative;
 }
 
 .highest-data .style-body .row {
+    padding-right: 65px;
+}
+
+.bis-upgrades-data .row {
     padding-right: 30px;
+}
+
+.bis-upgrades-data .arrow-row {
+    text-align: center;
+    width: 24px;
+    margin: auto;
+    border: solid 1px;
+    border-radius: 5px;
+    background-color: var(--colorText);
+    color: var(--color1);
 }
 
 .Skills-body .row {
@@ -6339,8 +6808,8 @@ input#searchChunks {
     background-color: var(--color2);
 }
 
-#myModal12.mobile .row {
-    width: 85%;
+#highestModal.mobile .row, #slotUpgradeModal.mobile .row {
+    width: 75%;
 }
 
 .slot-text {
@@ -6432,7 +6901,12 @@ input#searchChunks {
     text-align: center;
 }
 
-.skill-button.extra-gear-room {    
+.button2-table-header.extra-gear-room {
+    padding-left: 15px;
+    padding-right: 15px;
+}
+
+.skill-button.extra-gear-room, .skill-button2.extra-gear-room {
     padding-right: 30px;
 }
 
@@ -6453,10 +6927,6 @@ input#searchChunks {
     text-align: center;
     border-left: solid 1px var(--color8);
     position: relative;
-}
-
-.skill-button2.extra-gear-room {    
-    padding-right: 30px;
 }
 
 .skill-button2 > div {
@@ -6714,11 +7184,11 @@ input#searchChunks {
 }
 
 .methods-data > .skill-method .details-info {
-    position: absolute;
-    right: 0;
     margin: 5px;
-    top: 50%;
-    transform: translateY(-66%);
+}
+
+.methods-data > .skill-method .burger {
+    font-size: 24px;
 }
 
 .methods-data > .skill-method > input {
@@ -7243,6 +7713,20 @@ input#searchMonsters {
     margin-right: 5px;
 }
 
+.slayer-lock-map {
+    cursor: pointer;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    border: solid 1px;
+    border-radius: 5px;
+    padding: 3px 5px;
+    background-color: var(--color2);
+}
+
+.slayer-lock-map:hover {
+    color: var(--colorLink);
+}
+
 .construction-header {
     font-size: 26px;
     text-align: center;
@@ -7427,7 +7911,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child1::before {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f054";
     color: var(--colorText);
     position: fixed;
@@ -7442,7 +7926,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child1::after {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f053";
     color: var(--colorText);
     position: fixed;
@@ -7457,7 +7941,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child2::before {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f054";
     color: var(--colorText);
     position: fixed;
@@ -7472,7 +7956,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child2::after {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f053";
     color: var(--colorText);
     position: fixed;
@@ -7487,7 +7971,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child3::before {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f054";
     color: var(--colorText);
     position: fixed;
@@ -7502,7 +7986,7 @@ input#searchMonsters {
 }
 
 .chunk-window-child3::after {
-    font-family: "Font Awesome 5 Free";
+    font-family: "Font Awesome 6 Free";
     content: "\f053";
     color: var(--colorText);
     position: fixed;
@@ -8059,19 +8543,19 @@ input#searchMonsters {
     background-color: rgb(80, 80, 80);
 }
 
-#myModal35 > .modal-content {
+#chunkNotesModal > .modal-content {
     height: 70%;
     width: 40%;
     margin-top: -5%;
 }
 
-#myModal36 > .modal-content {
+#newTasksModal > .modal-content {
     height: 40%;
     width: 40%;
     margin-top: -5%;
 }
 
-#myModal24 > .modal-content {
+#patchNotesModal > .modal-content {
     height: 70%;
     width: 40%;
     margin-top: -5%;
@@ -8087,7 +8571,7 @@ input#searchMonsters {
     color: var(--colorLink);
 }
 
-#myModal25 > .modal-content {
+#questStepsModal > .modal-content {
     height: 67%;
     width: 45%;
     margin-top: -5%;
@@ -8977,6 +9461,11 @@ input#searchMonsters {
     top: 20%;
 }
 
+.mobile .entry-content-2 {
+    width: 49%;
+    font-size: 12px;
+}
+
 .gomobiletasks {
     display: none;
     position: absolute;
@@ -8993,6 +9482,7 @@ input#searchMonsters {
     top: 52px;
     height: 100%;
     background-color: var(--color2);
+    z-index: 999 !important;
 }
 
 .menu8.mobile .panel-close {
@@ -9040,7 +9530,7 @@ input#searchMonsters {
     width: 95%;
 }
 
-#myModal4 > .modal-content.mobile {
+#rulesModal > .modal-content.mobile {
     width: 95%;
 }
 

@@ -2,14 +2,11 @@
  * Created by Source Chunk
  * Revision of an idea by Amehzyn
  * With help from Slay to Stay for chunk Ids and Amehzyn for smoother zooming/url decoding
- * 02/19/2024
  */
 
 let onMobile = false;                                                           // Is user on a mobile device
 let viewOnly = false;                                                           // View only mode active
 let isPicking = false;                                                          // Has the user just rolled 2 chunks and is currently picking
-let autoSelectNeighbors = false;                                                // Toggle state for select neighbors button
-let autoRemoveSelected = false;                                                 // Toggle state for remove selected button
 let showChunkIds = false;                                                       // Toggle state for show chunk ids button
 let clicked = false;                                                            // Is mouse being held down
 let screenshotMode = false;                                                     // Is screenshot mode on
@@ -119,10 +116,13 @@ let backlogContextMenuSkill = null;                                             
 let backlogContextMenuChallengeOld = null;                                       // Challenge saved of backlog ellipsis old
 let backlogContextMenuSkillOld = null;                                           // Skill saved of backlog ellipsis old
 
+let trainingMethodsContextMenuChallenge = null;                                  // Challenge saved of training methods ellipsis
+let trainingMethodsContextMenuSkill = null;                                      // Skill saved of training methods ellipsis
+let trainingMethodsContextMenuChallengeOld = null;                               // Challenge saved of training methods ellipsis old
+let trainingMethodsContextMenuSkillOld = null;                                   // Skill saved of training methods ellipsis old
+
 let manualPrimary = {};
 let manualPrimarySkill;
-
-let rollableQuests = {};
 
 let infoPanelVis = {
     monsters: false,
@@ -324,14 +324,14 @@ let bossMonsters = {};
 let minigameShops = {};
 let slayerTasks = {};
 let constructionChunks = {
-    '6967': true,
-    '6968': true,
-    '10291': true,
-    '10547': true,
-    '12084': true,
-    '12852': true,
-    '12853': true,
-    '12854': true
+    '6967': 'Hosidius Fields',
+    '6968': 'Hosidius Square',
+    '10291': 'Ardougne Castle',
+    '10547': 'Ardougne Market',
+    '12084': 'East Falador',
+    '12852': 'Varrock South Gate',
+    '12853': 'Varrock Center/Square',
+    '12854': 'Varrock Palace'
 };
 
 let questLastStep = {};
@@ -427,7 +427,6 @@ let rules = {
     "Skiller": false,
     "Fill Stash": false,
     "Fill POH": false,
-    "Herblore Unlocked Exception": false,
     "All Shops": false,
     "Quest Skill Reqs": false,
     "Cleaning Herbs": false,
@@ -480,8 +479,8 @@ let ruleNames = {
     "Shortcut Task": "Allow agility shortcuts to count as an Agility skill task",
     "Shortcut": "Allow agility shortcuts to count as a primary method for training Agility",
     "Wield Crafted Items": "Crafted items (e.g. bows, metal armour/weapons, etc.) can be wielded as part of chunks tasks (as BiS gear, wielding requirements, training methods, etc.) <span class='rule-asterisk noscroll'>*</span>",
-    "Wield Crafted Items Override": "Require higher level processing skill tasks if the resulting item would be a BiS (may require longer calculation times)",
-    "Multi Step Processing": "Allow higher level processing of resources to enable other processing tasks <span class='rule-asterisk noscroll'>*</span>",
+    "Wield Crafted Items Override": "Require higher level processing skill tasks if the resulting item would be a BiS (may require longer calculation times)<span class='wieldCraftedItemsOverrideRuleTooltip'></span>",
+    "Multi Step Processing": `Allow higher level processing of resources to enable other processing tasks <span class='rule-asterisk noscroll'>*</span><span class='multiStepProcessingRuleTooltip'></span>`,
     "Shooting Star": "Getting the level to mine all tiers of shooting stars count as Mining skill tasks <span class='rule-asterisk noscroll'>*</span>",
     "Forestry": "Forestry events and rewards count as part of your chunks once you have access to the forestry kit",
     "ForestryXp": "Forestry events count as a primary way to gain xp in Woodcutting/Farming/Construction/Fletching/Hunter/Thieving",
@@ -526,7 +525,6 @@ let ruleNames = {
     "Skiller": "Restrict tasks to only those doable on a level 3 skiller",
     "Fill Stash": "Must build and fill S.T.A.S.H. units as soon as you're able to",
     "Fill POH": "Must fill slots in the POH costume room",
-    "Herblore Unlocked Exception": "Unlock Herblore immediately without Druidic Ritual (for accounts that make exceptions and complete the quest outside their chunks)",
     "All Shops": "Must buy every item from every shop within your chunks once <span class='rule-asterisk noscroll'>⁺</span>",
     "Quest Skill Reqs": "Must get Quest skill requirements, regardless of if the Quest is startable or not <span class='rule-asterisk noscroll'>⁺</span>",
     "Cleaning Herbs": "Cleaning grimy herbs/making (unf) potions can count as chunk tasks",
@@ -534,7 +532,7 @@ let ruleNames = {
     "Superheat Furnace": "Allow the Superheat Item spell to act as a furnace for training Smithing <span class='rule-asterisk noscroll'>*</span>",
     "Partial Products": "Require making of partial products as a skill task (partially assembling pies - requires a skill level to make, but gives no xp) <span class='rule-asterisk noscroll'>*</span>",
     "POH Rooms": "Allow building rooms to count as Construction skill tasks",
-    "KeyItem Bosses": "For bosses that require keys to kill (Bryophyta, Obor, Skotizo), factor in the droprate of the key as part of the droprate of each drop"
+    "KeyItem Bosses": "For bosses that require keys to kill (Skotizo), factor in the droprate of the key as part of the droprate of each drop"
 };                                                                              // List of rule definitions
 
 let rulePresets = {
@@ -747,7 +745,6 @@ let ruleStructure = {
     "Herblore": {
         "Herblore Unlocked Snake Weed": true,
         "Herblore Unlocked": true,
-        "Herblore Unlocked Exception": true,
         "Cleaning Herbs": true
     },
     "Hunter": {
@@ -857,10 +854,13 @@ let taskGeneratingRules = {
     "All Shops": true,
 };                                                                              // List of rule that generate tasks
 
+let ruleTooltips = [
+    'multiStepProcessingRuleTooltip',
+    'wieldCraftedItemsOverrideRuleTooltip'
+];
+
 let settings = {
     "highvis": false,
-    "neighbors": true,
-    "remove": false,
     "roll2": false,
     "unpick": false,
     "recent": true,
@@ -872,8 +872,6 @@ let settings = {
     "randomStartAlways": false,
     "theme": 'light',
     "defaultStickerColor": '#FFFFFF',
-    "walkableRollable": true,
-    "autoWalkableRollable": false,
     "cinematicRoll": true,
     "taskSidebar": false,
     "allTasks": false,
@@ -887,13 +885,13 @@ let settings = {
     "optOutSections": false,
     "unlockedBorderColor": '#FF0000',
     "rollingChunksOptions": { "karamja": true, "fremennik_province": true, "kharidian_desert": true, "tirannwn": true, "kourend": true, "varlamore": true, "wilderness": true, "morytania": true, "kandarin": true, "asgarnia": true, "misthalin":true, "noquest": false, "bank": false },
+    "chunkNeighboursOptions": { "neighbors": true, "walkableRollable": true, "autoWalkableRollable": false, "remove": false },
     "defaultChunkinfo": 'monsters',
+    "taskSearchbar": false,
 };                                                                              // Current state of all settings
 
 let settingNames = {
     "highvis": "Display the chunk map with higher visibility, allowing you to see better into locked chunks, with thinner chunk borders, more see-through chunk coloring, and more",
-    "neighbors": "After a new chunk is rolled, automatically mark neighbouring chunks as rollable",
-    "remove": "After a new chunk is rolled, mark all locked chunks as not-rollable",
     "roll2": "Enable the roll 2 button, allowing you to roll two chunks and pick between the two",
     "unpick": "Enable the unpick chunk button, allowing you to unpick, and therefore re-lock, a randomly selected unlocked chunk (useful for forfeits)",
     "recent": "<b class='noscroll'>[Recent Chunks]</b> The recent chunks panel shows you the 5 most recently rolled chunks on your map, the dates you rolled them, how long it's been (in days) since your last roll, and more",
@@ -905,8 +903,6 @@ let settingNames = {
     "randomStartAlways": "Change the 'Pick Chunk' button to always be a 'Random Start' button; every chunk roll picks a random walkable chunk (that isn't already unlocked)",
     "theme": "Set <b class='noscroll'>Theme</b>",
     "defaultStickerColor": "Change the default color of chunk stickers",
-    "walkableRollable": "Only automatically mark <b class='noscroll'>walkable</b> chunks",
-    "autoWalkableRollable": "Automatically mark all accessible chunks across the whole map after rolling (doesn't include disconnected chunks)",
     "cinematicRoll": "Enable fancier rolling of chunks",
     "taskSidebar": "Expand the task panel into a large sidebar, to show more tasks at once",
     "allTasks": "Generate a list of all intermediate-level skill tasks to be shown in the Activity Info window",
@@ -919,7 +915,8 @@ let settingNames = {
     "rollWarning": "Show a confirmation window after clicking the Pick Chunk or Roll 2 button",
     "optOutSections": "Always assume all chunks are entirely accessible (opt out of chunk sections)",
     "unlockedBorderColor": "Change the color of the border surrounding your unlocked chunks",
-    "defaultChunkinfo": 'Select the default tab when first opening the Chunk Info Panel',
+    "defaultChunkinfo": "Select the default tab when first opening the Chunk Info Panel",
+    "taskSearchbar": "Show a searchbar at the top of your Active Tasks to allow filtering. Useful for maps with large task lists that have trouble finding specific tasks"
 };                                                                              // Descriptions of the settings
 
 let settingStructure = {
@@ -931,14 +928,13 @@ let settingStructure = {
     "Random Start Options": {
         "rollingChunksOptions": true
     },
-    "Chunk Neighbours": {
-        "neighbors": ["walkableRollable", "autoWalkableRollable"],
-        "remove": true
+    "Chunk Neighbours Options": {
+        "chunkNeighboursOptions": true
     },
     "Information Panels": {
         "recent": true,
         "info": ["defaultChunkinfo"],
-        "chunkTasks": ["taskSidebar", "hideChecked"],
+        "chunkTasks": ["taskSidebar", "hideChecked", "taskSearchbar"],
         "topButtons": ["allTasks"]
     },
     "Warnings": {
@@ -1220,15 +1216,13 @@ let settingsModalOpen = false;
 let chunkHistoryModalOpen = false;
 let challengeAltsModalOpen = false;
 let overlaysModalOpen = false;
-let randomModalOpen = false;
 let userTasksModalOpen = false;
 let userTasksListModalOpen = false;
 let userTaskDeleteConfirmationModalOpen = false;
-let randomListModalOpen = false;
-let statsErrorModalOpen = false;
 let searchModalOpen = false;
 let searchDetailsModalOpen = false;
 let highestModalOpen = false;
+let bisUpgradesModalOpen = false;
 let highest2ModalOpen = false;
 let methodsModalOpen = false;
 let completeModalOpen = false;
@@ -1255,11 +1249,20 @@ let customizeTopbarModalOpen = false;
 let notesOpen = false;
 let notesEditing = false;
 let newTasksOpen = false;
+let questChunksModalOpen = false;
+let questChunksQuestTasks = [];
 let workerOut = 0;
+let workersOut = {
+    'current': false,
+    'future': false
+};
 let gotData = false;
 let questPointTotal = 0;
 let combatPointTotal = 0;
 let highestOverallCompleted = {};
+let bisUpgrades = {};
+let bankMemoryFormat = '';
+let globalValidsBoosts = {};
 let oldChallengeArr = {};
 let futureChunkData = {};
 let futureUnlockedSections = {};
@@ -1269,7 +1272,7 @@ let savedBox = null;
 let stickered = {};
 let stickeredNotes = {};
 let stickeredColors = {};
-let stickerChoices = ['unset', 'skull', 'skull-crossbones', 'bomb', 'exclamation-circle', 'dice', 'poo', 'frown', 'grin-alt', 'heart', 'star', 'gem', 'award', 'crown', 'flag', 'asterisk', 'clock', 'hourglass', 'link', 'map-marker-alt', 'radiation-alt', 'shoe-prints', 'thumbs-down', 'thumbs-up', 'crow', 'utensil-spoon', 'lock', 'unlock-alt'];
+let stickerChoices = ['unset', 'skull', 'skull-crossbones', 'bomb', 'exclamation-circle', 'dice', 'poo', 'frown', 'grin-alt', 'heart', 'star', 'gem', 'award', 'crown', 'flag', 'asterisk', 'clock', 'hourglass', 'link', 'map-marker-alt', 'radiation-alt', 'shoe-prints', 'thumbs-down', 'thumbs-up', 'crow', 'utensil-spoon', 'lock', 'unlock-alt', 'sailboat', 'anchor'];
 let stickerChoicesOsrs = ['attack', 'hitpoints', 'mining', 'strength', 'agility', 'smithing', 'defence', 'herblore', 'fishing', 'ranged', 'thieving', 'cooking', 'prayer', 'fletching', 'firemaking', 'magic', 'crafting', 'woodcutting', 'runecraft', 'slayer', 'farming', 'construction', 'hunter', 'quest', 'diary', 'minigame', 'music', 'skills', 'clue'];
 let stickerChoicesNumbers = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 let stickerChoicesTiers = ['S', 'A', 'B', 'C', 'D', 'F'];
@@ -1337,7 +1340,6 @@ let starRegions = {
 let pickedNum;
 let highestTab;
 let highestTab2;
-let highestTab3;
 let dropRatesGlobal = {};
 let dropTablesGlobal = {};
 let bestEquipmentAltsGlobal = {};
@@ -1346,7 +1348,6 @@ let questProgress = {};
 let diaryProgress = {};
 let skillQuestXp = {};
 let tempChallengeArrSaved = {};
-let oldSavedChallengeArr = [];
 let assignedXpRewards = {};
 let introRollSelected = false;
 let introFancySelected = false;
@@ -1382,28 +1383,34 @@ let sectionImgs = [];
 let canvasSection;
 let contextSection;
 let chunkSectionCalculateAfter = false;
+let globalBlackPixelArr = {};
+let globalHighlightPixelArr = {};
+let doneInitDraw = false;
 let signInAttempts = 0;
 let expandChallengeStr = '';
+let chunkInfoOpen = false;
 let detailsStack = [];
 let touchTime = 0;
 let listOfTasksPlugin = [];
+let activeTasks = {};
 let pluginOutput = null;
 let mobileChunkId = 0;
 let sidebarHidden = false;
-let topbarSelection = ['Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'WiseOldMan', 'Settings'];
+let topbarSelection = ['Help', 'Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'WiseOldMan', 'Settings'];
 let topbarChoices = ['Map Notes', 'Patch Notes', 'Report a Bug', 'WiseOldMan', 'Chunk-roll History', 'Screenshot Mode', 'Sandbox Mode'];
 let topbarElements = {
-    'Map Notes': `<div><span class='noscroll' onclick="openChunkNotesModal()"><i class="gonotes fas fa-sticky-note" title='Notes'></i></span></div>`,
-    'Patch Notes': `<div><span class='noscroll' onclick="openPatchNotesModal(true)"><i class="godocumentation fas fa-file-alt" title='Patch Notes'></i></span></div>`,
-    'Report a Bug': `<div><a href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link' target='_blank'><i class="gobugreport fas fa-bug" title='Report a Bug'></i></a></div>`,
-    'WiseOldMan': `<div><a href='https://wiseoldman.net/groups/5841' target='_blank' title='WiseOldMan'><i class="gohighscore fas fa-trophy"></i></a></div>`,
-    'Chunk-roll History': `<div><span class='noscroll' onclick="showChunkHistory()"><i class="gohistory fas fa-history" title='Chunk-roll History'></i></span></div>`,
-    'Screenshot Mode': `<div><span class='noscroll' onclick="enableScreenshotMode()"><i class="goscreenshot fas fa-camera" title='Screenshot Mode'></i></span></div>`,
-    'Sandbox Mode': `<div><span class='noscroll' onclick="enableTestMode()"><i class="gosandbox fas fa-flask" title='Sandbox Mode'></i></span></div>`,
+    'Map Notes': `<div><span class='noscroll' onclick="openChunkNotesModal()"><i class="gonotes fa-solid fa-sticky-note" title='Notes'></i></span></div>`,
+    'Patch Notes': `<div><span class='noscroll' onclick="openPatchNotesModal(true)"><i class="godocumentation fa-solid fa-file-alt" title='Patch Notes'></i></span></div>`,
+    'Report a Bug': `<div><a href='https://docs.google.com/forms/d/e/1FAIpQLSdmSyeMPMjuDxPrDKQHbCjJe0bXQOUwPYvyTeY_mrF-UrtmCQ/viewform?usp=sf_link' target='_blank'><i class="gobugreport fa-solid fa-bug" title='Report a Bug'></i></a></div>`,
+    'WiseOldMan': `<div><a href='https://wiseoldman.net/groups/5841' target='_blank' title='WiseOldMan'><i class="gohighscore fa-solid fa-trophy"></i></a></div>`,
+    'Chunk-roll History': `<div><span class='noscroll' onclick="showChunkHistory()"><i class="gohistory fa-solid fa-history" title='Chunk-roll History'></i></span></div>`,
+    'Screenshot Mode': `<div><span class='noscroll' onclick="enableScreenshotMode()"><i class="goscreenshot fa-solid fa-camera" title='Screenshot Mode'></i></span></div>`,
+    'Sandbox Mode': `<div><span class='noscroll' onclick="enableTestMode()"><i class="gosandbox fa-solid fa-flask" title='Sandbox Mode'></i></span></div>`,
 };
 
-let currentVersion = '6.5.20';
-let patchNotesVersion = '6.4.0';
+let currentVersion = '6.9.8';
+let patchNotesVersion = '6.9.0';
+let updateLevel = 'difference';
 
 // Patreon Test Server Data
 let onTestServer = false;
@@ -1423,6 +1430,8 @@ let patreonMaps = {
     'shrw': true, // VarrVictini
     'ggay': true, // Sir Var Lock
     'lums': true, // lumSupreme
+    'grim': true, // GrimChunker
+    'tuty': true, // James Charles
 };
 
 let roll5Mid = 'rfr'; // Semanari
@@ -1473,7 +1482,6 @@ let moveAmountY = 0;
 let tempChunks = {};
 let tempSelectedChunks = [];
 let recentChunks = {};
-let animCount = 0;
 let removedRecent = 0;
 let controlChunk = 0;
 let stickerChunk = 0;
@@ -1493,7 +1501,7 @@ let isHoveringRight = false;
 let isHoveringOverlayMenu = false;
 let manualMouseMoveCheck = false;
 let unlockedOverlayOnly = false;
-let stickerChoicesContent = {'tag': '\uf02b', 'skull': '\uf54c', 'skull-crossbones': '\uf714', 'bomb': '\uf1e2', 'exclamation-circle': '\uf06a', 'dice': '\uf522', 'poo': '\uf2fe', 'frown': '\uf119', 'grin-alt': '\uf581', 'heart': '\uf004', 'star': '\uf005', 'gem': '\uf3a5', 'award': '\uf559', 'crown': '\uf521', 'flag': '\uf024', 'asterisk': '\uf069', 'clock': '\uf017', 'hourglass': '\uf254', 'link': '\uf0c1', 'map-marker-alt': '\uf3c5', 'radiation-alt': '\uf7ba', 'shoe-prints': '\uf54b', 'thumbs-down': '\uf165', 'thumbs-up': '\uf164', 'crow': '\uf520', 'utensil-spoon': '\uf2e5', 'lock': '\uf023', 'unlock-alt': '\uf13e'};
+let stickerChoicesContent = {'tag': '\uf02b', 'skull': '\uf54c', 'skull-crossbones': '\uf714', 'bomb': '\uf1e2', 'exclamation-circle': '\uf06a', 'dice': '\uf522', 'poo': '\uf2fe', 'frown': '\uf119', 'grin-alt': '\uf581', 'heart': '\uf004', 'star': '\uf005', 'gem': '\uf3a5', 'award': '\uf559', 'crown': '\uf521', 'flag': '\uf024', 'asterisk': '\uf069', 'clock': '\uf017', 'hourglass': '\uf254', 'link': '\uf0c1', 'map-marker-alt': '\uf3c5', 'radiation-alt': '\uf7ba', 'shoe-prints': '\uf54b', 'thumbs-down': '\uf165', 'thumbs-up': '\uf164', 'crow': '\uf520', 'utensil-spoon': '\uf2e5', 'lock': '\uf023', 'unlock-alt': '\uf13e', 'sailboat': '\ue445', 'anchor': '\uf13d'};
 let osrsStickers = {};
 let numberStickers = {'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9'};
 let chosenFromCinematic = null;
@@ -1520,13 +1528,19 @@ let searchDetailsParams = [];
 let recentFancyRollTimeout;
 let recentFancyRollTime = 0;
 let mapsData = [];
+let searchActiveTasksFocused = false;
+let removeCanvasDarkness = false;
+let tasksMap = {};
+let tasksMapReverse = {};
+let editingSlayerLock = false;
+let tempSlayerLocked = null;
 let lastRegain = 0;
 let lastUpdated = 0;
 
 let hintTexts = [
     "Join the ClanChat: 'OneChunkClan'!",
     "Join the Chunk Chat Discord!",
-    "Celebrating over 4 years of Chunk Picking!",
+    "Celebrating over 6 years of Chunk Picking!",
     "Check out our RS3 Sister-site!",
     "Now with Custom Themes!"
 ];
@@ -1562,7 +1576,7 @@ mapImg.addEventListener("load", e => {
         centerCanvas('quick');
     }
 });
-mapImg.src = "osrs_world_map.png?v=6.5.20";
+mapImg.src = "osrs_world_map.png?v=6.9.8";
 
 // Rounded rectangle
 CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
@@ -1605,14 +1619,14 @@ let convertToXY = function(chunkId) {
 }
 
 // Converts canvas text into lines
-let getLines = function(ctx, text, maxWidth) {
+let getLines = function(ctxIn, text, maxWidth) {
     var words = text.split(' ');
     var lines = [];
     var currentLine = words[0];
 
     for (var i = 1; i < words.length; i++) {
         var word = words[i];
-        var width = ctx.measureText(currentLine + ' ' + word).width;
+        var width = ctxIn.measureText(currentLine + ' ' + word).width;
         if (width < maxWidth) {
             currentLine += ' ' + word;
         } else {
@@ -1624,8 +1638,36 @@ let getLines = function(ctx, text, maxWidth) {
     return lines;
 }
 
+// Creates and downloads canvas screenshot
+let createScreenshot = function() {
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = mapImg.naturalWidth;
+    exportCanvas.height = mapImg.naturalHeight;
+    const exportCtx = exportCanvas.getContext('2d');
+    const savedDragTotalX = dragTotalX;
+    const savedDragTotalY = dragTotalY;
+    const savedTotalZoom = totalZoom;
+    dragTotalX = 0;
+    dragTotalY = 0;
+    totalZoom = 1;
+    drawCanvas(exportCtx);
+    dragTotalX = savedDragTotalX;
+    dragTotalY = savedDragTotalY;
+    totalZoom = savedTotalZoom;
+    drawCanvas();
+    exportCanvas.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${mid}-fullmap-export.webp`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        $('#fullmap-clipboard-button').html('Download a .webp image of your full map');
+        closeClipboard();
+    }, 'image/webp');
+}
+
 // Canvas animation
-let drawCanvas = function() {
+let drawCanvas = function(ctxIn = ctx) {
     if (imgH === undefined) {
         console.warn('Backup image loaded');
         imgW = mapImg.width;
@@ -1633,7 +1675,7 @@ let drawCanvas = function() {
         dragTotalX = 0;
         dragTotalY = 0;
         setUpSelected();
-        drawCanvas();
+        drawCanvas(ctxIn);
         return;
     }
     if (!readyToDrawImage) {
@@ -1641,346 +1683,357 @@ let drawCanvas = function() {
     }
     updateFutureMove();
     selectedNum = tempSelectedChunks.length;
-    let questHighlightNum = 0;
 
-    ctx.clearRect(0, 0, cw, ch);
-    ctx.drawImage(mapImg, dragTotalX, dragTotalY, totalZoom * imgW, totalZoom * imgH);
+    ctxIn.clearRect(0, 0, cw, ch);
+    ctxIn.drawImage(mapImg, dragTotalX, dragTotalY, totalZoom * imgW, totalZoom * imgH);
 
     // Chunks
-    ctx.beginPath();
-    ctx.strokeStyle = 'gray';
-    ctx.lineWidth = highVisibilityMode ? 1 : 2;
-    ctx.shadowColor = 'transparent';
-    ctx.shadowBlur = 0;
+    ctxIn.beginPath();
+    ctxIn.strokeStyle = 'gray';
+    ctxIn.lineWidth = highVisibilityMode ? 1 : 2;
+    ctxIn.shadowColor = 'transparent';
+    ctxIn.shadowBlur = 0;
     for (let i = 0; i < rowSize; i++) {
         for (let j = 0; j < (fullSize / rowSize); j++) {
             let chunkId = convertToChunkNum(i, j).toString();
-            if (!!tempChunks['questHighlight'] && tempChunks['questHighlight'][chunkId]) {
-                if (highVisibilityMode) {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.25)';
-                } else if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.33)';
-                } else {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.5)';
-                }
-                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-                let heightOff;
-                if (questHighlightNum + 1 > 999) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
-                    heightOff = 0.65;
-                } else if (questHighlightNum + 1 > 99) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
-                    heightOff = 0.7;
-                } else {
-                    ctx.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
-                    heightOff = 0.825;
-                }
-                ctx.fillStyle = 'black';
-                ctx.textAlign = 'center';
-                ctx.fillText(++questHighlightNum, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
-            
-            }
-            else if (!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) {
+            if (!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) {
                 if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = 'rgba(200, 200, 200, 0.25)';
-                    ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                    ctxIn.fillStyle = 'rgba(200, 200, 200, 0.25)';
+                    ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
                 }
-                ctx.strokeStyle = 'gray';
-                (!highVisibilityMode || totalZoom > 0.3) && ctx.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.strokeStyle = 'gray';
+                (!highVisibilityMode || totalZoom > 0.3) && ctxIn.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
             } else if (!!tempChunks['selected'] && tempChunks['selected'][chunkId]) {
                 if (highVisibilityMode) {
-                    ctx.fillStyle = 'rgba(100, 255, 100, 0.25)';
+                    ctxIn.fillStyle = 'rgba(100, 255, 100, 0.25)';
                 } else if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = 'rgba(100, 255, 100, 0.33)';
+                    ctxIn.fillStyle = 'rgba(100, 255, 100, 0.33)';
                 } else {
-                    ctx.fillStyle = 'rgba(100, 255, 100, 0.5)';
+                    ctxIn.fillStyle = 'rgba(100, 255, 100, 0.5)';
                 }
-                ctx.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
-                (!highVisibilityMode || totalZoom > 0.3) && ctx.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
+                (!highVisibilityMode || totalZoom > 0.3) && ctxIn.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
                 let heightOff;
                 if (tempSelectedChunks.indexOf(chunkId) + 1 > 999) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.65;
                 } else if (tempSelectedChunks.indexOf(chunkId) + 1 > 99) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.7;
                 } else {
-                    ctx.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.825;
                 }
-                ctx.fillStyle = 'white';
-                ctx.textAlign = 'center';
-                ctx.fillText(tempSelectedChunks.indexOf(chunkId) + 1, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
+                ctxIn.fillStyle = 'white';
+                ctxIn.textAlign = 'center';
+                ctxIn.fillText(tempSelectedChunks.indexOf(chunkId) + 1, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
             } else if (!!tempChunks['potential'] && tempChunks['potential'][chunkId]) {
                 if (highVisibilityMode) {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.25)';
+                    ctxIn.fillStyle = 'rgba(255, 255, 100, 0.25)';
                 } else if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.33)';
+                    ctxIn.fillStyle = 'rgba(255, 255, 100, 0.33)';
                 } else {
-                    ctx.fillStyle = 'rgba(255, 255, 100, 0.5)';
+                    ctxIn.fillStyle = 'rgba(255, 255, 100, 0.5)';
                 }
-                ctx.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
-                (!highVisibilityMode || totalZoom > 0.3) && ctx.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
+                (!highVisibilityMode || totalZoom > 0.3) && ctxIn.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
                 let heightOff;
                 if (selectedNum + 1 > 999) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.65;
                 } else if (selectedNum + 1 > 99) {
-                    ctx.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.7;
                 } else {
-                    ctx.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    ctxIn.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
                     heightOff = 0.825;
                 }
-                ctx.fillStyle = 'black';
-                ctx.textAlign = 'center';
-                ctx.fillText(++selectedNum, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
+                ctxIn.fillStyle = 'black';
+                ctxIn.textAlign = 'center';
+                ctxIn.fillText(++selectedNum, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
             } else if (!!tempChunks['blacklisted'] && tempChunks['blacklisted'][chunkId]) {
                 if (highVisibilityMode) {
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                    ctxIn.fillStyle = 'rgba(0, 0, 0, 0.4)';
                 } else if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+                    ctxIn.fillStyle = 'rgba(0, 0, 0, 0.4)';
                 } else {
-                    ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                    ctxIn.fillStyle = 'rgba(0, 0, 0, 0.6)';
                 }
-                ctx.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
-                (!highVisibilityMode || totalZoom > 0.3) && ctx.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
+                (!highVisibilityMode || totalZoom > 0.3) && ctxIn.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
             } else {
                 if (highVisibilityMode) {
-                    ctx.fillStyle = colorBoxLight;
+                    ctxIn.fillStyle = colorBoxLight;
                 } else if (hoveredChunk === chunkId) {
-                    ctx.fillStyle = colorBoxLight;
+                    ctxIn.fillStyle = colorBoxLight;
                 } else {
-                    ctx.fillStyle = colorBox;
+                    ctxIn.fillStyle = colorBox;
                 }
-                ctx.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
-                (!highVisibilityMode || totalZoom > 0.3) && ctx.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.strokeStyle = highVisibilityMode ? 'rgba(0, 0, 0, 0.5)' : 'black';
+                (!highVisibilityMode || totalZoom > 0.3) && ctxIn.strokeRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
             }
             if (showChunkIds && !onMobile) {
-                ctx.fillStyle = 'white';
-                ctx.font = (totalZoom * (imgW / rowSize) * (1 / 5)) + 'px Calibri, Roboto Condensed, sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(chunkId, dragTotalX + (totalZoom * ((i) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + 0.15) * imgH / (fullSize / rowSize))));
+                ctxIn.fillStyle = 'white';
+                ctxIn.font = (totalZoom * (imgW / rowSize) * (1 / 5)) + 'px Calibri, Roboto Condensed, sans-serif';
+                ctxIn.textAlign = 'left';
+                ctxIn.fillText(chunkId, dragTotalX + (totalZoom * ((i) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + 0.15) * imgH / (fullSize / rowSize))));
             }
         }
     }
+
+    // Slayer overlay
+    ctxIn.save();
+    !!chunkInfo['mapOverlays'] && selectedOverlay === 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay] && !!slayerLocked && slayerLocked.hasOwnProperty('monster') && !!chunkInfo['codeItems']['slayerTaskChunks'][slayerLocked.monster] && chunkInfo['codeItems']['slayerTaskChunks'][slayerLocked.monster].forEach((chunkId) => {
+        let {x, y} = convertToXY(chunkId);
+        if (highVisibilityMode) {
+            ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+        } else if (hoveredChunk === chunkId) {
+            ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+        } else {
+            ctxIn.fillStyle = 'rgba(255, 0, 0, 0.33)';
+        }
+        ctxIn.strokeStyle = 'rgba(170, 0, 0, 1)';
+        ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+        ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+        ctxIn.drawImage(osrsStickers['slayer'], (dragTotalX + (totalZoom * ((x + 0.2) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.6), (totalZoom * (imgW / rowSize)) * (0.6));
+    });
+    ctxIn.restore();
 
     // Locked chunk
     if (infoLockedId !== -1) {
         let {x, y} = convertToXY(infoLockedId);
         if (highVisibilityMode) {
-            ctx.fillStyle = 'rgba(0, 255, 255, 0.25)';
+            ctxIn.fillStyle = 'rgba(0, 255, 255, 0.25)';
         } else if (hoveredChunk === infoLockedId) {
-            ctx.fillStyle = 'rgba(0, 255, 255, 0.25)';
+            ctxIn.fillStyle = 'rgba(0, 255, 255, 0.25)';
         } else {
-            ctx.fillStyle = 'rgba(0, 255, 255, 0.33)';
+            ctxIn.fillStyle = 'rgba(0, 255, 255, 0.33)';
         }
-        ctx.strokeStyle = 'rgb(0, 170, 170)';
-        ctx.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-        ctx.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
-        ctx.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.9) + 'px "Font Awesome 5 Free"';
-        ctx.fillStyle = 'rgba(0, 255, 255, 0.75)';
-        ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-        ctx.textAlign = 'center';
-        ctx.fillText('\uf129', dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.825) * imgH / (fullSize / rowSize))));
-        ctx.strokeText('\uf129', dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.825) * imgH / (fullSize / rowSize))));
+        ctxIn.strokeStyle = 'rgb(0, 170, 170)';
+        ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+        ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+        ctxIn.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.9) + 'px "Font Awesome 6 Free"';
+        ctxIn.fillStyle = 'rgba(0, 255, 255, 0.75)';
+        ctxIn.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+        ctxIn.textAlign = 'center';
+        ctxIn.fillText('\uf129', dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.825) * imgH / (fullSize / rowSize))));
+        ctxIn.strokeText('\uf129', dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.825) * imgH / (fullSize / rowSize))));
     }
 
     // Recent chunks
-    ctx.save();
+    ctxIn.save();
     !!recentChunks && !onMobile && Object.keys(recentChunks).forEach((chunkId) => {
         let {x, y} = convertToXY(chunkId);
-        ctx.shadowColor = 'white';
+        ctxIn.shadowColor = 'white';
         if ((!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) || (!!tempChunks['potential'] && tempChunks['potential'][chunkId])) {
-            ctx.fillStyle = 'rgba(255, 255, 0, 0.5)';
+            ctxIn.fillStyle = 'rgba(255, 255, 0, 0.5)';
         } else if (!!tempChunks['selected'] && tempChunks['selected'][chunkId]) {
-            ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+            ctxIn.fillStyle = 'rgba(255, 0, 0, 0.5)';
         } else if (!!tempChunks['blacklisted'] && tempChunks['blacklisted'][chunkId]) {
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctxIn.fillStyle = 'rgba(0, 0, 0, 0.85)';
         } else {
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            ctxIn.fillStyle = 'rgba(255, 255, 255, 0.5)';
         }
-        ctx.shadowBlur = Math.abs((Math.floor(animCount / 1.5) % 50) - 25) + 5;
-        ctx.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+        ctxIn.shadowBlur = 29;
+        ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
     });
-    ctx.restore();
+    ctxIn.restore();
 
     // Control chunk
-    ctx.save();
+    ctxIn.save();
     if (controlChunk !== 0 && (!locked || testMode) && !onMobile) {
         let {x, y} = convertToXY(controlChunk);
         let heightOff = 0.55;
         let blacklistText = (!!tempChunks['blacklisted'] && tempChunks['blacklisted'].hasOwnProperty(controlChunk)) ? 'Un-Blacklist' : 'Blacklist';
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-        ctx.roundRect(dragTotalX + (totalZoom * ((x + 0.05) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.375) * imgH / (fullSize / rowSize))), totalZoom * ((0.9) * imgW / rowSize), totalZoom * ((0.25) * imgH / (fullSize / rowSize)), totalZoom * ((0.9) * imgW / rowSize)).fill();
-        ctx.font = (totalZoom * (imgW / rowSize) * (1 / 6)) + 'px Calibri, Roboto Condensed, sans-serif';
-        ctx.fillStyle = 'white';
-        ctx.textAlign = 'center';
-        ctx.fillText(blacklistText, dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + heightOff) * imgH / (fullSize / rowSize))));
+        ctxIn.fillStyle = 'rgba(0, 0, 0, 0.75)';
+        ctxIn.roundRect(dragTotalX + (totalZoom * ((x + 0.05) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + 0.375) * imgH / (fullSize / rowSize))), totalZoom * ((0.9) * imgW / rowSize), totalZoom * ((0.25) * imgH / (fullSize / rowSize)), totalZoom * ((0.9) * imgW / rowSize)).fill();
+        ctxIn.font = (totalZoom * (imgW / rowSize) * (1 / 6)) + 'px Calibri, Roboto Condensed, sans-serif';
+        ctxIn.fillStyle = 'white';
+        ctxIn.textAlign = 'center';
+        ctxIn.fillText(blacklistText, dragTotalX + (totalZoom * ((x + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((y + heightOff) * imgH / (fullSize / rowSize))));
     }
-    ctx.restore();
+    ctxIn.restore();
 
     // Stickered chunks
-    ctx.save();
-    ctx.strokeStyle = 'black';
-    ctx.textAlign = 'center';
-    ctx.lineWidth = (totalZoom * (imgW / rowSize)) * (0.01);
+    ctxIn.save();
+    ctxIn.strokeStyle = 'black';
+    ctxIn.textAlign = 'center';
+    ctxIn.lineWidth = (totalZoom * (imgW / rowSize)) * (0.01);
     !!tempChunks['stickered'] && Object.keys(tempChunks['stickered']).forEach(function(chunkId) {
         let {x, y} = convertToXY(chunkId);
         if (stickerChoices.includes(tempChunks['stickered'][chunkId])) {
-            ctx.scale(-1, 1);
-            ctx.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.25) + 'px "Font Awesome 5 Free"';
-            ctx.fillStyle = tempChunks['stickeredColors'][chunkId];
-            ctx.fillText(stickerChoicesContent[tempChunks['stickered'][chunkId]], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
-            if (ctx.fillStyle !== '#000000') {
-                ctx.strokeText(stickerChoicesContent[tempChunks['stickered'][chunkId]], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctxIn.scale(-1, 1);
+            ctxIn.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.25) + 'px "Font Awesome 6 Free"';
+            ctxIn.fillStyle = tempChunks['stickeredColors'][chunkId];
+            ctxIn.fillText(stickerChoicesContent[tempChunks['stickered'][chunkId]], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            if (ctxIn.fillStyle !== '#000000') {
+                ctxIn.strokeText(stickerChoicesContent[tempChunks['stickered'][chunkId]], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
             }
-            ctx.scale(-1, 1);
+            ctxIn.scale(-1, 1);
         } else if (stickerChoicesOsrs.includes(tempChunks['stickered'][chunkId])) {
-            ctx.drawImage(osrsStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.725) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.25), (totalZoom * (imgW / rowSize)) * (0.25));
+            ctxIn.drawImage(osrsStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.725) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.25), (totalZoom * (imgW / rowSize)) * (0.25));
         } else if (stickerChoicesNumbers.includes(tempChunks['stickered'][chunkId])) {
-            ctx.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillStyle = tempChunks['stickeredColors'][chunkId];
-            ctx.fillText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
-            if (ctx.fillStyle !== '#000000') {
-                ctx.strokeText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctxIn.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillStyle = tempChunks['stickeredColors'][chunkId];
+            ctxIn.fillText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            if (ctxIn.fillStyle !== '#000000') {
+                ctxIn.strokeText(numberStickers[tempChunks['stickered'][chunkId]], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
             }
         } else if (stickerChoicesTiers.includes(tempChunks['stickered'][chunkId])) {
-            ctx.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillStyle = tempChunks['stickeredColors'][chunkId];
-            ctx.fillText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
-            if (ctx.fillStyle !== '#000000') {
-                ctx.strokeText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctxIn.font = '900 ' + (totalZoom * (imgW / rowSize) * (1 / 2.75)) + 'px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillStyle = tempChunks['stickeredColors'][chunkId];
+            ctxIn.fillText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            if (ctxIn.fillStyle !== '#000000') {
+                ctxIn.strokeText(tempChunks['stickered'][chunkId], (dragTotalX + (totalZoom * ((x + 0.875) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
             }
         }
     });
-    ctx.restore();
+    ctxIn.restore();
 
-    chunkBordersCanvas();
+    chunkBordersCanvas(ctxIn);
+
+    // Recent chunks outline
+    ctxIn.save();
+    !!recentChunks && !onMobile && Object.keys(recentChunks).forEach((chunkId) => {
+        let {x, y} = convertToXY(chunkId);
+        if ((!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) || (!!tempChunks['potential'] && tempChunks['potential'][chunkId])) {
+            ctxIn.strokeStyle = 'rgba(255, 255, 0, 1)';
+        } else if (!!tempChunks['selected'] && tempChunks['selected'][chunkId]) {
+            ctxIn.strokeStyle = 'rgba(255, 0, 0, 1)';
+        } else if (!!tempChunks['blacklisted'] && tempChunks['blacklisted'][chunkId]) {
+            ctxIn.strokeStyle = 'rgba(0, 0, 0, 1)';
+        } else {
+            ctxIn.strokeStyle = 'rgba(255, 255, 255, 1)';
+        }
+        ctxIn.setLineDash([10, 5]);
+        ctxIn.lineWidth = 1.5;
+        ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+    });
+    ctxIn.restore();
 
     // Control sticker chunk
-    ctx.save();
+    ctxIn.save();
     if (stickerChunk !== 0) {
         if ((!tempChunks['stickered'] || !tempChunks['stickered'].hasOwnProperty(stickerChunk)) && (!locked || testMode)) {
             let {x, y} = convertToXY(stickerChunk);
-            ctx.strokeStyle = 'black';
-            ctx.textAlign = 'center';
-            ctx.lineWidth = (totalZoom * (imgW / rowSize)) * (0.01);
-            ctx.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.25) + 'px "Font Awesome 5 Free"';
-            ctx.fillStyle = 'rgb(201, 209, 217)';
-            ctx.scale(-1, 1);
-            ctx.fillText(stickerChoicesContent['tag'], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
-            ctx.strokeText(stickerChoicesContent['tag'], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctxIn.strokeStyle = 'black';
+            ctxIn.textAlign = 'center';
+            ctxIn.lineWidth = (totalZoom * (imgW / rowSize)) * (0.01);
+            ctxIn.font = '900 ' + (totalZoom * (imgW / rowSize)) * (0.25) + 'px "Font Awesome 6 Free"';
+            ctxIn.fillStyle = 'rgb(201, 209, 217)';
+            ctxIn.scale(-1, 1);
+            ctxIn.fillText(stickerChoicesContent['tag'], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
+            ctxIn.strokeText(stickerChoicesContent['tag'], -(dragTotalX + (totalZoom * ((x + 0.85) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.25) * imgH / (fullSize / rowSize))));
         }
         if (isHoveringSticker && !!tempChunks['stickeredNotes'] && tempChunks['stickeredNotes'].hasOwnProperty(stickerChunk) && tempChunks['stickeredNotes'][stickerChunk] !== '') {
             let {x, y} = convertToXY(stickerChunk);
-            ctx.font = (totalZoom * (imgW / rowSize) * (1 / 6)) + 'px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillStyle = 'rgb(201, 209, 217)';
-            ctx.strokeStyle = 'black';
-            ctx.lineWidth = 1;
-            ctx.fillRect((dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))) - 5, dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), ctx.measureText(tempChunks['stickeredNotes'][stickerChunk]).width + 10, (totalZoom * (0.25 * imgH / (fullSize / rowSize))));
-            ctx.strokeRect((dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))) - 5, dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), ctx.measureText(tempChunks['stickeredNotes'][stickerChunk]).width + 10, (totalZoom * (0.25 * imgH / (fullSize / rowSize))));
-            ctx.fillStyle = 'black';
-            ctx.textAlign = 'left';
-            ctx.fillText(tempChunks['stickeredNotes'][stickerChunk], (dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))));
+            ctxIn.font = (totalZoom * (imgW / rowSize) * (1 / 6)) + 'px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillStyle = 'rgb(201, 209, 217)';
+            ctxIn.strokeStyle = 'black';
+            ctxIn.lineWidth = 1;
+            ctxIn.fillRect((dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))) - 5, dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), ctxIn.measureText(tempChunks['stickeredNotes'][stickerChunk]).width + 10, (totalZoom * (0.25 * imgH / (fullSize / rowSize))));
+            ctxIn.strokeRect((dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))) - 5, dragTotalY + (totalZoom * ((y + 0.025) * imgH / (fullSize / rowSize))), ctxIn.measureText(tempChunks['stickeredNotes'][stickerChunk]).width + 10, (totalZoom * (0.25 * imgH / (fullSize / rowSize))));
+            ctxIn.fillStyle = 'black';
+            ctxIn.textAlign = 'left';
+            ctxIn.fillText(tempChunks['stickeredNotes'][stickerChunk], (dragTotalX + (totalZoom * ((x + 1.1) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))));
         }
     }
-    ctx.restore();
+    ctxIn.restore();
 
     // Overlays
-    ctx.save();
-    !!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && !!chunkInfo['mapOverlays'][selectedOverlay] && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
+    ctxIn.save();
+    !!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay] && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
         if ((selectedOverlay !== 'Clues' || selectedOverlayClues[overlayEl.type]) && (selectedOverlayIds.length === 0 || i !== selectedOverlayId) && overlayEl.x >= 1024 && overlayEl.x <= 3967 && overlayEl.y >= 2496 && overlayEl.y <= 4159 && (!unlockedOverlayOnly || (!!tempChunks['unlocked'] && tempChunks['unlocked'].hasOwnProperty(convertToChunkNum(Math.floor((overlayEl.x - 1024)/64), (fullSize / rowSize) - Math.floor((overlayEl.y - 2496)/64) - 1))))) {
-            ctx.textAlign = 'center';
-            ctx.font = '900 ' + 36 + 'px "Font Awesome 5 Free"';
-            ctx.fillStyle = 'white';
-            ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 4);
-            ctx.font = '900 ' + 32 + 'px "Font Awesome 5 Free"';
-            ctx.fillStyle = hoveredOverlayIds.includes(i) && !isHoveringOverlayMenu ? 'black' : overlayEl.color;
-            ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
+            ctxIn.textAlign = 'center';
+            ctxIn.font = '900 ' + 36 + 'px "Font Awesome 6 Free"';
+            ctxIn.fillStyle = 'white';
+            ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 4);
+            ctxIn.font = '900 ' + 32 + 'px "Font Awesome 6 Free"';
+            ctxIn.fillStyle = hoveredOverlayIds.includes(i) && !isHoveringOverlayMenu ? 'black' : overlayEl.color;
+            ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
             if (selectedOverlayIds.length !== 0 && selectedOverlayIds.includes(i)) {
-                ctx.fillStyle = 'rgba(30, 30, 30, 0.5)';
-                ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
+                ctxIn.fillStyle = 'rgba(30, 30, 30, 0.5)';
+                ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
             }
-            ctx.beginPath();
-            ctx.arc((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 22, 5, 0, 2 * Math.PI, false);
-            ctx.fillStyle = 'white';
-            ctx.fill();
+            ctxIn.beginPath();
+            ctxIn.arc((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 22, 5, 0, 2 * Math.PI, false);
+            ctxIn.fillStyle = 'white';
+            ctxIn.fill();
         }
     });
-    ctx.restore();
+    ctxIn.restore();
 
-    ctx.save();
-    if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && !!chunkInfo['mapOverlays'][selectedOverlay] && selectedOverlayIds.length !== 0) {
+    ctxIn.save();
+    if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay] && selectedOverlayIds.length !== 0) {
         let overlayEl = chunkInfo['mapOverlays'][selectedOverlay][selectedOverlayId];
-        ctx.textAlign = 'center';
-        ctx.font = '900 ' + 36 + 'px "Font Awesome 5 Free"';
-        ctx.fillStyle = 'white';
-        ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 4);
-        ctx.font = '900 ' + 32 + 'px "Font Awesome 5 Free"';
-        ctx.fillStyle = hoveredOverlayIds.includes(selectedOverlayId) && !isHoveringOverlayMenu ? 'black' : overlayEl.color;
-        ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
-        ctx.fillStyle = 'rgba(200, 200, 200, 0.25)';
-        ctx.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
-        ctx.beginPath();
-        ctx.arc((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 22, 5, 0, 2 * Math.PI, false);
-        ctx.fillStyle = 'white';
-        ctx.fill();
-        ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--color1');
-        ctx.strokeStyle = 'black';
-        ctx.lineWidth = 1;
+        ctxIn.textAlign = 'center';
+        ctxIn.font = '900 ' + 36 + 'px "Font Awesome 6 Free"';
+        ctxIn.fillStyle = 'white';
+        ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 4);
+        ctxIn.font = '900 ' + 32 + 'px "Font Awesome 6 Free"';
+        ctxIn.fillStyle = hoveredOverlayIds.includes(selectedOverlayId) && !isHoveringOverlayMenu ? 'black' : overlayEl.color;
+        ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
+        ctxIn.fillStyle = 'rgba(200, 200, 200, 0.25)';
+        ctxIn.fillText(stickerChoicesContent['map-marker-alt'], (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 6);
+        ctxIn.beginPath();
+        ctxIn.arc((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))), dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 22, 5, 0, 2 * Math.PI, false);
+        ctxIn.fillStyle = 'white';
+        ctxIn.fill();
+        ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--color1');
+        ctxIn.strokeStyle = 'black';
+        ctxIn.lineWidth = 1;
         let topText = `${overlayEl.type} Step`;
         if (overlayEl.hasOwnProperty('img')) {
-            ctx.font = 'bold 24px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199, 200, 24);
-            ctx.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199, 200, 24);
-            ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--colorText');
-            ctx.textAlign = 'left';
-            ctx.fillText(topText, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 22, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
-            ctx.font = '900 ' + 18 + 'px "Font Awesome 5 Free"';
-            selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 && ctx.fillText('\uf053', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
-            selectedOverlayIndex < (selectedOverlayIds.length - 1) && ctx.fillText('\uf054', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 180, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
-            ctx.font = '900 ' + 24 + 'px "Font Awesome 5 Free"';
-            ctx.fillText('\uf00d', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
-            ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--color1');
-            ctx.strokeStyle = 'black';
+            ctxIn.font = 'bold 24px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199, 200, 24);
+            ctxIn.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199, 200, 24);
+            ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--colorText');
+            ctxIn.textAlign = 'left';
+            ctxIn.fillText(topText, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 22, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
+            ctxIn.font = '900 ' + 18 + 'px "Font Awesome 6 Free"';
+            selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 && ctxIn.fillText('\uf053', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
+            selectedOverlayIndex < (selectedOverlayIds.length - 1) && ctxIn.fillText('\uf054', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 180, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
+            ctxIn.font = '900 ' + 24 + 'px "Font Awesome 6 Free"';
+            ctxIn.fillText('\uf00d', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180);
+            ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--color1');
+            ctxIn.strokeStyle = 'black';
             let overlayImg = new Image();
             overlayImg.src = overlayEl.img;
-            ctx.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175, 200, 200);
-            ctx.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175, 200, 200);
-            ctx.drawImage(overlayImg, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 25, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 170, 190, 190);
+            ctxIn.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175, 200, 200);
+            ctxIn.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175, 200, 200);
+            ctxIn.drawImage(overlayImg, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 25, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 170, 190, 190);
             overlayCloseLocation = [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180];
             overlayLeftLocation = (selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 ? [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180] : -1);
             overlayRightLocation = (selectedOverlayIndex < (selectedOverlayIds.length - 1) ? [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 180, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180] : -1);
             overlayMenuLocation = [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20 + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175 + 200];
         } else {
-            ctx.font = '18px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.font = '18px Calibri, Roboto Condensed, sans-serif';
             let hoverText = `${overlayEl.text}`;
-            let hoverTextLines = getLines(ctx, hoverText, 190);
-            ctx.font = 'bold 24px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199 + (200 - (hoverTextLines.length * 19 + 10)), 200, 24);
-            ctx.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199 + (200 - (hoverTextLines.length * 19 + 10)), 200, 24);
-            ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--colorText');
-            ctx.textAlign = 'left';
-            ctx.fillText(topText, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 22, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
-            ctx.font = '900 ' + 18 + 'px "Font Awesome 5 Free"';
-            selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 && ctx.fillText('\uf053', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
-            selectedOverlayIndex < (selectedOverlayIds.length - 1) && ctx.fillText('\uf054', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 180, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
-            ctx.font = '900 ' + 24 + 'px "Font Awesome 5 Free"';
-            ctx.fillText('\uf00d', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
-            ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--color1');
-            ctx.strokeStyle = 'black';
-            ctx.font = '18px Calibri, Roboto Condensed, sans-serif';
-            ctx.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175 + (200 - (hoverTextLines.length * 19 + 10)), 200, (hoverTextLines.length * 19 + 10));
-            ctx.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175 + (200 - (hoverTextLines.length * 19 + 10)), 200, (hoverTextLines.length * 19 + 10));
-            ctx.fillStyle = getComputedStyle(ctx.canvas).getPropertyValue('--colorText');
-            ctx.textAlign = 'left';
+            let hoverTextLines = getLines(ctxIn, hoverText, 190);
+            ctxIn.font = 'bold 24px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199 + (200 - (hoverTextLines.length * 19 + 10)), 200, 24);
+            ctxIn.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 199 + (200 - (hoverTextLines.length * 19 + 10)), 200, 24);
+            ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--colorText');
+            ctxIn.textAlign = 'left';
+            ctxIn.fillText(topText, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 22, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
+            ctxIn.font = '900 ' + 18 + 'px "Font Awesome 6 Free"';
+            selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 && ctxIn.fillText('\uf053', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
+            selectedOverlayIndex < (selectedOverlayIds.length - 1) && ctxIn.fillText('\uf054', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 180, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
+            ctxIn.font = '900 ' + 24 + 'px "Font Awesome 6 Free"';
+            ctxIn.fillText('\uf00d', (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10)));
+            ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--color1');
+            ctxIn.strokeStyle = 'black';
+            ctxIn.font = '18px Calibri, Roboto Condensed, sans-serif';
+            ctxIn.fillRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175 + (200 - (hoverTextLines.length * 19 + 10)), 200, (hoverTextLines.length * 19 + 10));
+            ctxIn.strokeRect((dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 20, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 175 + (200 - (hoverTextLines.length * 19 + 10)), 200, (hoverTextLines.length * 19 + 10));
+            ctxIn.fillStyle = getComputedStyle(ctxIn.canvas).getPropertyValue('--colorText');
+            ctxIn.textAlign = 'left';
             hoverTextLines.forEach((hoverTextLine, i) => {
-                ctx.fillText(hoverTextLine, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 25, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 155 + (19 * i) + (200 - (hoverTextLines.length * 19 + 10)));
+                ctxIn.fillText(hoverTextLine, (dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 25, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 155 + (19 * i) + (200 - (hoverTextLines.length * 19 + 10)));
             });
             overlayCloseLocation = [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 200, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10))];
             overlayLeftLocation = (selectedOverlayIndex > 0 && selectedOverlayIds.length > 1 ? [(dragTotalX + (totalZoom * (((overlayEl.x/64) - 16) * imgW / rowSize))) + 165, dragTotalY + (totalZoom * ((65 - (overlayEl.y/64)) * imgH / (fullSize / rowSize))) - 180 + (200 - (hoverTextLines.length * 19 + 10))] : -1);
@@ -1993,9 +2046,9 @@ let drawCanvas = function() {
         overlayRightLocation = -1;
         overlayMenuLocation = -1;
     }
-    ctx.restore();
+    ctxIn.restore();
 
-    if (selectedOverlay !== 'None') {
+    if (selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task') {
         $('#canvas').css('cursor', (hoveredOverlayIds.length !== 0 && !isHoveringOverlayMenu) || isHoveringClose || isHoveringLeft || isHoveringRight ? 'pointer' : 'auto');
     }
 
@@ -2003,7 +2056,6 @@ let drawCanvas = function() {
         manualMouseMoveCheck = false;
         handleMouseMove(manualMouseMoveCheck);
     }
-    animCount++;
 }
 
 // Listen for click events on body for clicking out of modals
@@ -2011,103 +2063,100 @@ document.body.addEventListener('mousedown', function (event) {
     let rect;
     let hasSet = false;
     if (searchDetailsModalOpen) {
-        rect = $('#myModal11 .modal-content')[0].getBoundingClientRect();
+        rect = $('#searchDetailsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (detailsModalOpen) {
-        rect = $('#myModal2 .modal-content')[0].getBoundingClientRect();
+        rect = $('#challengeDetailsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualModalOpen) {
-        rect = $('#myModal .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualTasksModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (rulesModalOpen) {
-        rect = $('#myModal4 .modal-content')[0].getBoundingClientRect();
+        rect = $('#rulesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (settingsModalOpen) {
-        rect = $('#myModal7 .modal-content')[0].getBoundingClientRect();
-        hasSet = true;
-    } else if (randomListModalOpen) {
-        rect = $('#myModal8 .modal-content')[0].getBoundingClientRect();
-        hasSet = true;
-    } else if (statsErrorModalOpen) {
-        rect = $('#myModal9 .modal-content')[0].getBoundingClientRect();
+        rect = $('#settingsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (searchModalOpen) {
-        rect = $('#myModal10 .modal-content')[0].getBoundingClientRect();
+        rect = $('#searchModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (addEquipmentModalOpen) {
-        rect = $('#myModal15 .modal-content')[0].getBoundingClientRect();
+        rect = $('#addEquipmentModal .modal-content')[0].getBoundingClientRect();
+        hasSet = true;
+    } else if (bisUpgradesModalOpen) {
+        rect = $('#slotUpgradeModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highestModalOpen) {
-        rect = $('#myModal12 .modal-content')[0].getBoundingClientRect();
+        rect = $('#highestModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (questStepsModalOpen) {
-        rect = $('#myModal25 .modal-content')[0].getBoundingClientRect();
+        rect = $('#questStepsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (methodsModalOpen) {
-        rect = $('#myModal13 .modal-content')[0].getBoundingClientRect();
+        rect = $('#methodsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (slayerMasterInfoModalOpen) {
-        rect = $('#myModal32 .modal-content')[0].getBoundingClientRect();
+        rect = $('#slayerMasterInfoModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (doableClueStepsModalOpen) {
-        rect = $('#myModal33 .modal-content')[0].getBoundingClientRect();
+        rect = $('#doableClueStepsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clueChunksModalOpen) {
-        rect = $('#myModal34 .modal-content')[0].getBoundingClientRect();
+        rect = $('#clueChunksModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (notesOpen) {
-        rect = $('#myModal35 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkNotesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highest2ModalOpen) {
-        rect = $('#myModal12_2 .modal-content')[0].getBoundingClientRect();
+        rect = $('#highest2Modal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (completeModalOpen) {
-        rect = $('#myModal14 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualCompleteModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (stickerModalOpen) {
-        rect = $('#myModal16 .modal-content')[0].getBoundingClientRect();
+        rect = $('#stickerModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (backlogSourcesModalOpen) {
-        rect = $('#myModal17 .modal-content')[0].getBoundingClientRect();
+        rect = $('#backlogSourcesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkHistoryModalOpen) {
-        rect = $('#myModal18 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkHistoryModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (challengeAltsModalOpen) {
-        rect = $('#myModal19 .modal-content')[0].getBoundingClientRect();
+        rect = $('#altChallengesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualOuterModalOpen) {
-        rect = $('#myModal20 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manuallyAddOuterModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (monsterModalOpen) {
-        rect = $('#myModal21 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manuallyAddStuffModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (patchNotesOpen) {
-        rect = $('#myModal24 .modal-content')[0].getBoundingClientRect();
+        rect = $('#patchNotesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (friendsListModalOpen) {
-        rect = $('#myModal26 .modal-content')[0].getBoundingClientRect();
+        rect = $('#friendsListModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualAreasModalOpen) {
-        rect = $('#myModal31 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualAreasModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionsModalOpen) {
-        rect = $('#myModal42 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkSectionsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionPickerModalOpen) {
-        rect = $('#myModal43 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkSectionPickerModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clipboardModalOpen) {
-        rect = $('#myModal38 .modal-content')[0].getBoundingClientRect();
+        rect = $('#miscellaneousActionsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (overlaysModalOpen) {
-        rect = $('#myModal39 .modal-content')[0].getBoundingClientRect();
+        rect = $('#mapOverlaysModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (customizeTopbarModalOpen) {
-        rect = $('#myModal46 .modal-content')[0].getBoundingClientRect();
+        rect = $('#customizeTopbarModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (userTasksListModalOpen) {
-        rect = $('#myModal48 .modal-content')[0].getBoundingClientRect();
+        rect = $('#userTasksListModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     }
     // ------
@@ -2124,118 +2173,114 @@ document.body.addEventListener('mouseup', function (event) {
     let rect;
     let hasSet = false;
     if (searchDetailsModalOpen) {
-        rect = $('#myModal11 .modal-content')[0].getBoundingClientRect();
+        rect = $('#searchDetailsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (detailsModalOpen) {
-        rect = $('#myModal2 .modal-content')[0].getBoundingClientRect();
+        rect = $('#challengeDetailsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualModalOpen) {
-        rect = $('#myModal .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualTasksModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (rulesModalOpen) {
-        rect = $('#myModal4 .modal-content')[0].getBoundingClientRect();
+        rect = $('#rulesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (settingsModalOpen) {
-        rect = $('#myModal7 .modal-content')[0].getBoundingClientRect();
-        hasSet = true;
-    } else if (randomListModalOpen) {
-        rect = $('#myModal8 .modal-content')[0].getBoundingClientRect();
-        hasSet = true;
-    } else if (statsErrorModalOpen) {
-        rect = $('#myModal9 .modal-content')[0].getBoundingClientRect();
+        rect = $('#settingsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (searchModalOpen) {
-        rect = $('#myModal10 .modal-content')[0].getBoundingClientRect();
+        rect = $('#searchModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (addEquipmentModalOpen) {
-        rect = $('#myModal15 .modal-content')[0].getBoundingClientRect();
+        rect = $('#addEquipmentModal .modal-content')[0].getBoundingClientRect();
+        hasSet = true;
+    } else if (bisUpgradesModalOpen) {
+        rect = $('#slotUpgradeModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highestModalOpen) {
-        rect = $('#myModal12 .modal-content')[0].getBoundingClientRect();
+        rect = $('#highestModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (questStepsModalOpen) {
-        rect = $('#myModal25 .modal-content')[0].getBoundingClientRect();
+        rect = $('#questStepsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (methodsModalOpen) {
-        rect = $('#myModal13 .modal-content')[0].getBoundingClientRect();
+        rect = $('#methodsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (slayerMasterInfoModalOpen) {
-        rect = $('#myModal32 .modal-content')[0].getBoundingClientRect();
+        rect = $('#slayerMasterInfoModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (doableClueStepsModalOpen) {
-        rect = $('#myModal33 .modal-content')[0].getBoundingClientRect();
+        rect = $('#doableClueStepsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clueChunksModalOpen) {
-        rect = $('#myModal34 .modal-content')[0].getBoundingClientRect();
+        rect = $('#clueChunksModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (notesOpen) {
-        rect = $('#myModal35 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkNotesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (highest2ModalOpen) {
-        rect = $('#myModal12_2 .modal-content')[0].getBoundingClientRect();
+        rect = $('#highest2Modal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (completeModalOpen) {
-        rect = $('#myModal14 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualCompleteModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (stickerModalOpen) {
-        rect = $('#myModal16 .modal-content')[0].getBoundingClientRect();
+        rect = $('#stickerModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (backlogSourcesModalOpen) {
-        rect = $('#myModal17 .modal-content')[0].getBoundingClientRect();
+        rect = $('#backlogSourcesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkHistoryModalOpen) {
-        rect = $('#myModal18 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkHistoryModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (challengeAltsModalOpen) {
-        rect = $('#myModal19 .modal-content')[0].getBoundingClientRect();
+        rect = $('#altChallengesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualOuterModalOpen) {
-        rect = $('#myModal20 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manuallyAddOuterModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (monsterModalOpen) {
-        rect = $('#myModal21 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manuallyAddStuffModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (patchNotesOpen) {
-        rect = $('#myModal24 .modal-content')[0].getBoundingClientRect();
+        rect = $('#patchNotesModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (friendsListModalOpen) {
-        rect = $('#myModal26 .modal-content')[0].getBoundingClientRect();
+        rect = $('#friendsListModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (manualAreasModalOpen) {
-        rect = $('#myModal31 .modal-content')[0].getBoundingClientRect();
+        rect = $('#manualAreasModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionsModalOpen) {
-        rect = $('#myModal42 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkSectionsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (chunkSectionPickerModalOpen) {
-        rect = $('#myModal43 .modal-content')[0].getBoundingClientRect();
+        rect = $('#chunkSectionPickerModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (clipboardModalOpen) {
-        rect = $('#myModal38 .modal-content')[0].getBoundingClientRect();
+        rect = $('#miscellaneousActionsModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (overlaysModalOpen) {
-        rect = $('#myModal39 .modal-content')[0].getBoundingClientRect();
+        rect = $('#mapOverlaysModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (customizeTopbarModalOpen) {
-        rect = $('#myModal46 .modal-content')[0].getBoundingClientRect();
+        rect = $('#customizeTopbarModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     } else if (userTasksListModalOpen) {
-        rect = $('#myModal48 .modal-content')[0].getBoundingClientRect();
+        rect = $('#userTasksListModal .modal-content')[0].getBoundingClientRect();
         hasSet = true;
     }
     // ------
     if (hasSet && !(event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom) && (modalOutsideTime + 100 < Date.now()) && readyToExitModal && event.target.nodeName.toLowerCase() !== 'option' && !event.target.classList.contains('context-menu-item')) {
         manualModalOpen && !detailsModalOpen && closeManualAdd();
         highest2ModalOpen && !detailsModalOpen && !methodsModalOpen && !questStepsModalOpen && !slayerMasterInfoModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !passiveSkillModalOpen && closeHighest2();
-        highestModalOpen && !addEquipmentModalOpen && !searchDetailsModalOpen && !detailsModalOpen && closeHighest();
+        highestModalOpen && !addEquipmentModalOpen && !searchDetailsModalOpen && !detailsModalOpen && !bisUpgradesModalOpen && closeHighest();
+        bisUpgradesModalOpen && !searchDetailsModalOpen && !detailsModalOpen && closeBisUpgrades();
         questStepsModalOpen && !detailsModalOpen && closeQuestSteps();
         methodsModalOpen && !detailsModalOpen && closeMethods();
         searchModalOpen && !searchDetailsModalOpen && !detailsModalOpen && closeSearch();
         detailsModalOpen && !searchDetailsModalOpen && closeChallengeDetails();
         rulesModalOpen && !presetWarningModalOpen && closeRules();
         settingsModalOpen && !mapIntroOpen && closeSettings();
-        randomListModalOpen && closeRandomList();
-        statsErrorModalOpen && closeStatsError();
         searchDetailsModalOpen && closeSearchDetails();
         completeModalOpen && closeComplete();
         addEquipmentModalOpen && closeAddEquipment();
@@ -2254,7 +2299,7 @@ document.body.addEventListener('mouseup', function (event) {
         clueChunksModalOpen && closeClueChunks();
         clipboardModalOpen && closeClipboard();
         overlaysModalOpen && closeOverlays();
-        userTasksListModalOpen && closeUserTasksList();
+        userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && closeUserTasksList();
         notesOpen && !notesEditing && closeChunkNotes();
         customizeTopbarModalOpen && closeCustomizeTopbar();
         rect = null;
@@ -2263,7 +2308,17 @@ document.body.addEventListener('mouseup', function (event) {
 
 // Handles mouse down event
 let handleMouseDown = function(e) {
-    if ((e.button !== 0 && !e.touches) || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || e.target.nodeName.toLowerCase() === 'select' || e.target.nodeName.toLowerCase() === 'option') {
+    if (e.target.id === 'searchActiveTasks' && !inEntry) {
+        searchActiveTasksFocused = true;
+        $('#canvas').css('filter', 'brightness(0.4)');
+        return;
+    }
+    if (e.target.id !== 'searchActiveTasks' && searchActiveTasksFocused) {
+        searchActiveTasksFocused = false;
+        removeCanvasDarkness = true;
+        return;
+    }
+    if ((e.button !== 0 && !e.touches) || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen || e.target.nodeName.toLowerCase() === 'select' || e.target.nodeName.toLowerCase() === 'option') {
         drawCanvas();
         return;
     }
@@ -2289,7 +2344,7 @@ let handleMouseDown = function(e) {
 
 // Handles mouse move event
 let handleMouseMove = function(e) {
-    if ((e.button !== 0 && !e.touches) || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen) {
+    if ((e.button !== 0 && !e.touches) || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || pickChunkWarningModalOpen || roll2ChunkWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen) {
         drawCanvas();
         return;
     }
@@ -2360,7 +2415,7 @@ let handleMouseMove = function(e) {
         isHoveringOverlayMenu = overlayMenuLocation.length === 4 && currentX >= overlayMenuLocation[0] && currentY >= overlayMenuLocation[1] && currentX <= overlayMenuLocation[2] && currentY <= overlayMenuLocation[3];
 
         // Overlay hover
-        if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && !!chunkInfo['mapOverlays'][selectedOverlay]) {
+        if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay]) {
             hoveredOverlayIds = [];
             let lowestDistance = 100;
             e.target.id === 'canvas' && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
@@ -2472,13 +2527,23 @@ let handleKeyUp = function(e) {
 
 // Handles the mouse up event
 let handleMouseUp = function(e) {
-    if ((e.button !== 0 && e.button !== 2) || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen) {
+    if ((e.button !== 0 && e.button !== 2 && e.type !== 'touchend') || (onMobile && e.type !== 'touchend') || atHome || inEntry || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen) {
         drawCanvas();
         return;
     }
-    if (movedNum <= 1 && mobileChunkMode) {
+    if (removeCanvasDarkness) {
+        removeCanvasDarkness = false;
+        $('#canvas').css('filter', 'brightness(1)');
+        return;
+    }
+    if (e.type === 'touchend') {
+        currentX = e.changedTouches[0].clientX - offsetX;
+        currentY = e.changedTouches[0].clientY - offsetY;
+    } else {
         currentX = e.clientX - offsetX;
         currentY = e.clientY - offsetY;
+    }
+    if (movedNum <= 1 && mobileChunkMode) {
         mobileChunkId = convertToChunkNum(Math.floor((currentX - dragTotalX) / (totalZoom * (imgW / rowSize))), Math.floor((currentY - dragTotalY) / (totalZoom * (imgH / (fullSize / rowSize)))));
         infoLockedId = mobileChunkId.toString();
         showMobileChunkMenu();
@@ -2487,8 +2552,6 @@ let handleMouseUp = function(e) {
     } else if (e.button === 2 && e.target.id === 'canvas') {
         e.preventDefault();
         e.stopPropagation();
-        currentX = e.clientX - offsetX;
-        currentY = e.clientY - offsetY;
         let chunkId = convertToChunkNum(Math.floor((currentX - dragTotalX) / (totalZoom * (imgW / rowSize))), Math.floor((currentY - dragTotalY) / (totalZoom * (imgH / (fullSize / rowSize)))));
         let coords = convertToXY(chunkId);
         if (coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) {
@@ -2503,7 +2566,7 @@ let handleMouseUp = function(e) {
         updateChunkInfo();
         drawCanvas();
         return;
-    } else if (e.button === 0) {
+    } else if (e.button === 0 || e.type === 'touchend') {
         mouseDown = false;
         if (movedNum <= 1 && isHoveringClose) {
             selectedOverlayIds = [];
@@ -2550,13 +2613,6 @@ let handleMouseUp = function(e) {
                 drawCanvas();
                 return;
             }
-            if (!!tempChunks['questHighlight']) {
-                delete tempChunks['questHighlight'];
-                $('.pick-quest').show();
-                $('.unlock-chunks').hide().off('click');
-                drawCanvas();
-                return;
-            }
             if (lockBoxOpen) {
                 closePinBox();
             }
@@ -2574,18 +2630,9 @@ let handleMouseUp = function(e) {
         if (movedNum <= 1 && e.target.id === 'canvas') {
             e.preventDefault();
             e.stopPropagation();
-            currentX = e.clientX - offsetX;
-            currentY = e.clientY - offsetY;
             let chunkId = convertToChunkNum(Math.floor((currentX - dragTotalX) / (totalZoom * (imgW / rowSize))), Math.floor((currentY - dragTotalY) / (totalZoom * (imgH / (fullSize / rowSize)))));
             let coords = convertToXY(chunkId);
-
-            if (!!tempChunks['questHighlight']) {
-                delete tempChunks['questHighlight'];
-                $('.pick-quest').show();
-                $('.unlock-chunks').hide().off('click');
-                drawCanvas();
-                return;
-            } else if (coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) {
+            if (coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) {
                 drawCanvas();
                 return;
             } else if (isHoveringBlacklist) {
@@ -2631,8 +2678,8 @@ let handleMouseUp = function(e) {
                     delete recentChunks[otherChunkId.toString()];
                 });
                 delete tempChunks['potential'];
-                autoSelectNeighbors && selectNeighborsCanvas(parseInt(chunkId));
-                if (autoRemoveSelected) {
+                settings['chunkNeighboursOptions']['neighbors'] && selectNeighborsCanvas(parseInt(chunkId));
+                if (settings['chunkNeighboursOptions']['remove']) {
                     tempSelectedChunks = [];
                     !!tempChunks['selected'] && Object.keys(tempChunks['selected']).forEach((otherChunkId) => {
                         delete tempChunks['selected'][otherChunkId];
@@ -2678,7 +2725,7 @@ let handleMouseUp = function(e) {
 
 // Sets all neighbors of recently unlocked chunk to selected
 let selectNeighborsCanvas = function(chunkId) {
-    if (settings['autoWalkableRollable']) {
+    if (settings['chunkNeighboursOptions']['autoWalkableRollable']) {
         return;
     }
     let ops = ['-x', '+x', '-y', '+y'];
@@ -2689,7 +2736,7 @@ let selectNeighborsCanvas = function(chunkId) {
         } else {
             newChunkId = chunkId + ((i - 3) * 2 + 1);
         }
-        if (checkIfGray(newChunkId) && (!settings['walkableRollable'] || chunkInfo['walkableChunksF2P'].includes(newChunkId.toString()) || (!rules['F2P'] && chunkInfo['walkableChunks'].includes(newChunkId.toString())))) {
+        if (checkIfGray(newChunkId) && (!settings['chunkNeighboursOptions']['walkableRollable'] || chunkInfo['walkableChunksF2P'].includes(newChunkId.toString()) || (!rules['F2P'] && chunkInfo['walkableChunks'].includes(newChunkId.toString())))) {
             tempSelectedChunks.push(newChunkId.toString());
             if (!tempChunks['selected']) {
                 tempChunks['selected'] = {};
@@ -2715,7 +2762,20 @@ let selectAllNeighborsCanvas = function() {
             }
             if (checkIfGray(newChunkId) && (!rules['F2P'] || chunkInfo['walkableChunksF2P'].includes(newChunkId.toString()))) {
                 !!chunkInfo['sections'][newChunkId] && Object.keys(chunkInfo['sections'][newChunkId]).forEach((section) => {
-                    !!chunkInfo['sections'][newChunkId][section] && chunkInfo['sections'][newChunkId][section].forEach((connection) => {
+                    !!chunkInfo['sections'][newChunkId][section] && chunkInfo['sections'][newChunkId][section].some((connection) => {
+                        let sectionStr = section === '0' ? '' : `-${section}`;
+                        if (chunkInfo['sectionsLimits'].hasOwnProperty(`${newChunkId}${sectionStr} to ${connection}`)) {
+                            let valid = true;
+                            chunkInfo['sectionsLimits'][`${newChunkId}${sectionStr} to ${connection}`].hasOwnProperty('Tasks') && Object.keys(chunkInfo['sectionsLimits'][`${newChunkId}${sectionStr} to ${connection}`]['Tasks']).some(subTask => {
+                                if (!globalValids.hasOwnProperty(chunkInfo['sectionsLimits'][`${newChunkId}${sectionStr} to ${connection}`]['Tasks'][subTask]) || !globalValids[chunkInfo['sectionsLimits'][`${newChunkId}${sectionStr} to ${connection}`]['Tasks'][subTask]].hasOwnProperty(subTask)) {
+                                    valid = false;
+                                    return true;
+                                }
+                            });
+                            if (!valid) {
+                                return true;
+                            }
+                        }
                         let connectionChunk = connection;
                         let connectionSection;
                         if (connection.includes('-')) {
@@ -2747,13 +2807,14 @@ let sortSelectedChunks = function() {
 
 // Opens the roll chunk modal
 let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick) {
+    modal.generate('fancyRollModal', onMobile);
     isPreloading = true;
-    $('#myModal23, .roll-chunk-spinner').show();
-    $('#myModal23 .modal-content').hide();
+    $('#fancyRollModal, .roll-chunk-spinner').show();
+    $('#fancyRollModal .modal-content').hide();
     await preloadChunkImages(el);
     isPreloading = false;
     $('.roll-chunk-spinner').hide();
-    $('#myModal23 .modal-content').show();
+    $('#fancyRollModal .modal-content').show();
     let pickText;
     let roll2Text;
     let rolling2 = typeof rand2 !== 'undefined' && typeof sNum2 !== 'undefined';
@@ -2771,9 +2832,9 @@ let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick)
         roll2Text = 'Roll 2';
         mid === roll5Mid && (roll2Text = 'Roll 5');
     }
-    $('.pick-preloading').html(pickText).addClass('pick').removeClass('pick-preloading').attr('disabled', false);
-    $('.roll2-preloading').html(roll2Text).addClass('roll2').removeClass('roll2-preloading').attr('disabled', false);
-    $('.unpick-preloading').html('Unpick Chunk').addClass('unpick').removeClass('unpick-preloading').attr('disabled', false);
+    $('.pick-preloading').text(pickText).addClass('pick').removeClass('pick-preloading').attr('disabled', false);
+    $('.roll2-preloading').text(roll2Text).addClass('roll2').removeClass('roll2-preloading').attr('disabled', false);
+    $('.unpick-preloading').text('Unpick Chunk').addClass('unpick').removeClass('unpick-preloading').attr('disabled', false);
     rollChunkModalOpen = true;
     $('.roll-chunk-title').text(isUnpick ? 'Unpicking your next chunk...' : 'Rolling your next chunk...');
     $('.roll-chunk-subtitle').text('');
@@ -2886,154 +2947,6 @@ let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick)
     setData();
 }
 
-let getRollQuestWindowOuterLeftPosition = function(index, total) {
-    var arr = total === 1 ? [50]
-        : total === 2 ? [30, 70]
-        : total === 3 ? [20, 50, 80]
-        : total === 4 ? [20, 40, 60, 80]
-        : total === 5 ? [10, 30, 50, 70, 90]
-        : null;
-    return `calc(${arr[index]}% - 8vh)`;
-}
-
-let getRollQuestModalWidth = function(wheelCount) {
-    return wheelCount === 1 ? '40%'
-        : wheelCount === 2 ? '40%'
-        : wheelCount === 3 ? '50%'
-        : wheelCount === 4 ? '50%'
-        : wheelCount === 5 ? '60%'
-        : '60%'
-}
-
-// Opens the roll quest modal
-let openRollQuestCanvas = async function(quest, unlockedChunks) {
-    isPreloading = true;
-    const wheelCount = Math.min(unlockedChunks.length, 5)
-    $('#myModal23_2, .roll-quest-spinner').show();
-    $('#myModal23_2 .modal-content').hide();
-    await preloadChunkImages(unlockedChunks);
-    $('#myModal23_2 .modal-content').css('width', getRollQuestModalWidth(wheelCount));
-    isPreloading = false;
-    $('.roll-quest-spinner').hide();
-    $('#myModal23_2 .modal-content').show();
-    rollChunkModalOpen = true;
-    $('.roll-quest-title').text('Rolling your next quest...');
-    $('.roll-quest-subtitle').text('');
-    $('.roll-quest-outer').empty().css('top', '0');
-    $('#submit-roll-quest-button').hide();
-    $('.roll-quest-window-outer1, .roll-quest-window-outer2, .roll-quest-window-outer3, .roll-quest-window-outer4').remove();
-    if (wheelCount > 1) {
-        for (let i = 1; i < wheelCount; i++) {
-            let tempWindowOuter = $('.roll-quest-window-outer').clone();
-            $(tempWindowOuter).addClass(`roll-quest-window-outer${i}`).removeClass('roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(i, wheelCount))
-                .find('.roll-quest-outer').addClass(`roll-quest-outer${i}`).removeClass('roll-quest-outer');
-            $('.roll-quest-data').append(tempWindowOuter);
-        }
-        $('.roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(0, wheelCount));
-        $('.quest-window-child1, .quest-window-child2, .quest-window-child3').hide();
-    }
-    else {
-        $('.roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(0, 1));
-        $('.quest-window-child1, .quest-window-child2, .quest-window-child3').show();
-    }
-    let numSlots = 500;
-    let unlocked = Object.keys(tempChunks['unlocked'])
-
-    let elArr = [...unlockedChunks];
-    if (elArr.length < 30) {
-        let remainingQuestChunks = Object.keys(getAllQuestChunks()).filter(c => !unlocked.includes(c) && !unlockedChunks.includes(c));
-        if (remainingQuestChunks.length) {
-            elArr.push(...remainingQuestChunks.splice(0, Math.min(30 - unlockedChunks.length, remainingQuestChunks.length)))
-        }
-    }
-    
-    let topNum;
-    let xCoord;
-    let yCoord;
-    let tempVar = false;
-    chosenFromCinematic = unlockedChunks[0];
-
-    elArr = shuffle(elArr);
-    xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
-    yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
-    $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-    for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
-        for (let j = 0; j < elArr.length; j++) {
-            let num = elArr[j];
-            xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
-            yCoord = 65 - (parseInt(elArr[j]) % 256);
-            $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-            if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
-                topNum = (-15.999 * ((i * elArr.length) + j)) + 'vh';
-            }
-        };
-    };
-    xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
-    yCoord = 65 - (parseInt(elArr[0]) % 256);
-    let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
-    $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-    setTimeout(function() {
-        $('.roll-quest-outer').animate({
-            top: topNum
-        }, {
-            duration: randomDuration,
-            easing: "easeOutCubic",
-            complete: function() {
-                !(wheelCount > 1) && $('.roll-quest-title').text(quest);
-                !(wheelCount > 1) && $('#submit-roll-quest-button').show();
-                if (wheelCount > 1 && tempVar) {
-                    $('.roll-quest-title').text(quest);
-                    $('#submit-roll-quest-button').show();
-                } else if (wheelCount > 1) {
-                    tempVar = true;
-                }
-            }
-        });
-    }, 1000);
-
-    for (let k = 1; k < wheelCount; k++) {
-        chosenFromCinematic = unlockedChunks[k];
-        elArr = shuffle(elArr);
-        let topNum2;
-        xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
-        yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
-        $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-        for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
-            for (let j = 0; j < elArr.length; j++) {
-                let num = elArr[j];
-                xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
-                yCoord = 65 - (parseInt(elArr[j]) % 256);
-                $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-                if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
-                    topNum2 = (-15.998 * ((i * elArr.length) + j)) + 'vh';
-                }
-            };
-        };
-        xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
-        yCoord = 65 - (parseInt(elArr[0]) % 256);     
-        let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
-        $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
-        setTimeout(function() {
-            $(`.roll-quest-outer${k}`).animate({
-                top: topNum2
-            }, {
-                duration: randomDuration,
-                easing: "easeOutCubic",
-                complete: function() {
-                    if (tempVar) {
-                        $('.roll-quest-title').text(quest);
-                        $('#submit-roll-quest-button').show();
-                    } else {
-                        tempVar = true;
-                    }
-                }
-            });
-        }, 1000);
-    }
-
-    setData();
-}
-
 // Delayed pick chunk after cinematic
 let takeMeToChunkCanvas = function() {
     rollChunkModalOpen = false;
@@ -3048,24 +2961,7 @@ let takeMeToChunkCanvas = function() {
     $('.roll-chunk-window-outer2').remove();
     $('.roll-chunk-window-outer').css('left', '');
     $('#submit-roll-chunk-button').hide();
-    $('#myModal23').hide();
-}
-
-// Delayed pick quest after cinematic
-let takeMeToQuestCanvas = function() {
-    rollChunkModalOpen = false;
-    scrollToChunkCanvas(chosenFromCinematic);
-    chosenFromCinematic = null;
-    $('.recent').removeClass('recent');
-    !isPicking && calcCurrentChallengesCanvas(true, true, true);
-    $('.roll-quest-title').text('Rolling your next quest...');
-    $('.roll-quest-subtitle').text('');
-    $('.roll-quest-outer').empty().css('top', '0');
-    $('.roll-quest-outer2').empty().css('top', '0');
-    $('.roll-quest-window-outer2').remove();
-    $('.roll-quest-window-outer').css('left', '');
-    $('#submit-roll-quest-button').hide();
-    $('#myModal23_2').hide();
+    $('#fancyRollModal').remove();
 }
 
 // Sets the recent roll in data
@@ -3077,14 +2973,8 @@ let setRecentRoll = function(chunkId) {
         let timeNow = new Date().getTime();
         setSnap['chunkOrder'] = { ...setSnap['chunkOrder'], [timeNow]: parseInt(chunkId) };
         myRef.child('recentFancyRollTime').set(recentFancyRollTime);
-        myRef.child('chunkOrder').child(timeNow).set(parseInt(chunkId), (error) => {
-            if (error) {
-                regainConnectivity(() => {
-                    myRef.child('recentFancyRollTime').set(recentFancyRollTime);
-                    myRef.child('chunkOrder').child(timeNow).set(parseInt(chunkId));
-                });
-            }
-        });
+        const setRoll = firebase.functions().httpsCallable('setRoll');
+        setRoll({ mapCode: mid, chunkId: parseInt(chunkId) });
     }
     chunkOrder[new Date().getTime()] = parseInt(chunkId);
     let chunkOrderArr = Object.keys(chunkOrder).sort().reverse();
@@ -3096,7 +2986,9 @@ let setRecentRoll = function(chunkId) {
             if (innerCount === 0 || chunkOrder[chunkOrderArr[innerCount]] !== chunkOrder[chunkOrderArr[innerCount - 1]] || chunkOrderArr[innerCount - 1] - chunkOrderArr[innerCount] > 10000) {
                 let tempDate = new Date();
                 tempDate.setTime(chunkOrderArr[innerCount]);
-                $('#recentChunks' + count).html('<span class="time">' + tempDate.toDateString().split(' ')[1] + ' ' + tempDate.toDateString().split(' ')[2] + ': </span><span class="chunk' + (chunkOrder[chunkOrderArr[innerCount]] ? '' : 'none') + '" onclick="recentChunkCanvas(recentChunks' + count + ')">' + chunkOrder[chunkOrderArr[innerCount]] + '</span>');
+                $('#recentChunks' + count).html('<span class="time"></span><span class="chunk' + (DOMPurify.sanitize(chunkOrder[chunkOrderArr[innerCount]], { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }) ? '' : 'none') + '" onclick="recentChunkCanvas(recentChunks' + count + ')"></span>');
+                $('#recentChunks' + count + ' .time').text(tempDate.toDateString().split(' ')[1] + ' ' + tempDate.toDateString().split(' ')[2] + ': ');
+                $('#recentChunks' + count + ' .chunk').text(chunkOrder[chunkOrderArr[innerCount]]);
                 notFound = false;
             }
             innerCount++;
@@ -3111,105 +3003,9 @@ let setRecentRoll = function(chunkId) {
     setData();
 }
 
-// Pick Quest button: picks a random quest from rollable
-let pickQuestCanvas = function(questOverride = null) {
-    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen)) {
-        return;
-    }
-    if (checkFalseRules() && chunkTasksOn) {
-        helpFunc();
-        return;
-    }
-    // if (isPicking) {
-    //     pickCanvas(true);
-    //     return;
-    // }
-
-    let rolledQuest = questOverride;
-    if (!rolledQuest) {
-        let quests = Object.keys(rollableQuests)
-        if (!quests.length) {
-            return;
-        }
-        let rand = Math.floor(Math.random() * quests.length);
-        rolledQuest = questOverride ?? quests[rand];
-    }
-    if (rollableQuests[rolledQuest]) {
-        delete rollableQuests[rolledQuest];
-    }
-    let newChunks = getQuestChunks(rolledQuest, true, !!questOverride);
-    Object.keys(newChunks).forEach(newChunk => {
-        if (tempChunks['unlocked'][newChunk]) {
-            delete newChunks[newChunk];
-        }
-    });
-
-    isPicking = true;
-    for (let newChunk of Object.keys(newChunks)) {
-        if (tempChunks['selected'] && tempChunks['selected'][newChunk]) {
-            delete tempChunks['selected'][newChunk];
-        }
-        if (!tempChunks['potential']) {
-            tempChunks['potential'] = {};
-        }
-        tempChunks['potential'][newChunk] = newChunk;
-        recentChunks[newChunk] = newChunk;
-    }
-    if (settings['cinematicRoll'] && !onMobile && !questOverride) {
-        openRollQuestCanvas(rolledQuest, Object.keys(newChunks))
-    }
-    setData();
-    drawCanvas();
-
-    let didRandomStart = false;
-    for (let newChunk of Object.keys(newChunks)) {
-        delete tempChunks['potential'][newChunk];
-        if (!tempChunks['unlocked']) {
-            tempChunks['unlocked'] = {};
-        }
-        tempChunks['unlocked'][newChunk] = newChunk;
-        recentChunks[newChunk] = newChunk;
-        scrollToChunkCanvas(newChunk);
-        autoSelectNeighbors && !didRandomStart && selectNeighborsCanvas(parseInt(newChunk));
-        setRecentRoll(newChunk);
-        chunkJustRolled = true;
-    }
-    if (autoRemoveSelected) {
-        tempSelectedChunks = [];
-        !!tempChunks['selected'] && Object.keys(tempChunks['selected']).forEach((chunkId) => {
-            delete tempChunks['selected'][chunkId];
-        });
-    }
-    $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
-    $('#chunkInfo1').text('Unlocked chunks: ' + (!!tempChunks['unlocked'] ? Object.keys(tempChunks['unlocked']).length : 0));
-    isPicking = false;
-    completeChallenges();
-    setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true);
-    setCalculating('.panel-completed');
-    !activeSubTabs['skill'] && expandActive('skill');
-    !activeSubTabs['bis'] && expandActive('bis');
-    !activeSubTabs['quest'] && expandActive('quest');
-    !activeSubTabs['diary'] && expandActive('diary');
-    !activeSubTabs['extra'] && expandActive('extra');
-    calcCurrentChallengesCanvas(true, true, true);
-    setData();
-
-    // if (!questOverride) {
-    //     rollableQuests = {};
-    //     queuedRollableQuests = [];
-    //     Object.entries(rollableQuestWorkers).forEach(([quest, worker]) => {
-    //         worker.terminate();
-    //         delete rollableQuestWorkers[quest];
-    //     });
-    //     setTimeout(() => {
-    //         calculateRollableQuests(rolledQuest);
-    //     }, settings['cinematicRoll'] && !onMobile && !questOverride ? 5000 : 0)
-    // }
-}
-
 // Pick button: picks a random chunk from selected/potential
 let pickCanvas = function(both, override) {
-    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || (unlockedChunks !== 0 && selectedChunks === 0 && !settings['randomStartAlways']))) {
+    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen || (unlockedChunks !== 0 && selectedChunks === 0 && !settings['randomStartAlways']))) {
         return;
     }
     if (checkFalseRules() && chunkTasksOn) {
@@ -3240,11 +3036,11 @@ let pickCanvas = function(both, override) {
             tempChunks['unlocked'][el[rand]] = el[rand];
             recentChunks[el[rand]] = el[rand];
             scrollToChunkCanvas(el[rand]);
-            autoSelectNeighbors && !didRandomStart && selectNeighborsCanvas(parseInt(el[rand]));
+            settings['chunkNeighboursOptions']['neighbors'] && !didRandomStart && selectNeighborsCanvas(parseInt(el[rand]));
             setRecentRoll(el[rand]);
             chunkJustRolled = true;
         }
-        if (autoRemoveSelected) {
+        if (settings['chunkNeighboursOptions']['remove']) {
             tempSelectedChunks = [];
             !!tempChunks['selected'] && Object.keys(tempChunks['selected']).forEach((chunkId) => {
                 delete tempChunks['selected'][chunkId];
@@ -3292,7 +3088,7 @@ let pickCanvas = function(both, override) {
         }
         rand = Math.floor(Math.random() * el.length);
         if (settings['cinematicRoll'] && !onMobile && mid !== roll5Mid) {
-            $('.pick').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`).addClass('pick-preloading').removeClass('pick').attr('disabled', true);
+            $('.pick').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`).addClass('pick-preloading').removeClass('pick').attr('disabled', true);
             openRollChunkCanvas(el, rand, 0);
         }
         didRandomStart = true;
@@ -3316,7 +3112,7 @@ let pickCanvas = function(both, override) {
         rand = Math.floor(Math.random() * el.length);
         sNum = tempSelectedChunks.indexOf(el[rand]) + 1;
         if (settings['cinematicRoll'] && !onMobile && mid !== roll5Mid) {
-            $('.pick').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`).addClass('pick-preloading').removeClass('pick').attr('disabled', true);
+            $('.pick').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`).addClass('pick-preloading').removeClass('pick').attr('disabled', true);
             openRollChunkCanvas(el, rand, sNum);
         }
         tempSelectedChunks.splice(sNum - 1, 1);
@@ -3358,14 +3154,14 @@ let pickCanvas = function(both, override) {
     if (!el[rand]) {
         return;
     }
-    autoSelectNeighbors && !didRandomStart && selectNeighborsCanvas(parseInt(el[rand]));
-    if (autoRemoveSelected) {
+    settings['chunkNeighboursOptions']['neighbors'] && !didRandomStart && selectNeighborsCanvas(parseInt(el[rand]));
+    if (settings['chunkNeighboursOptions']['remove']) {
         tempSelectedChunks = [];
         !!tempChunks['selected'] && Object.keys(tempChunks['selected']).forEach((chunkId) => {
             delete tempChunks['selected'][chunkId];
         });
     }
-    (!settings['cinematicRoll'] || mid === roll5Mid || isPicking) && scrollToChunkCanvas(el[rand]);
+    (!settings['cinematicRoll'] || onMobile || mid === roll5Mid || isPicking) && scrollToChunkCanvas(el[rand]);
     setRecentRoll(el[rand]);
     chunkJustRolled = true;
     $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
@@ -3378,14 +3174,14 @@ let pickCanvas = function(both, override) {
     !activeSubTabs['quest'] && expandActive('quest');
     !activeSubTabs['diary'] && expandActive('diary');
     !activeSubTabs['extra'] && expandActive('extra');
-    (!settings['cinematicRoll'] || mid === roll5Mid || isPicking) && calcCurrentChallengesCanvas(true, true, true);
+    (!settings['cinematicRoll'] || onMobile || mid === roll5Mid || isPicking) && calcCurrentChallengesCanvas(true, true, true);
     isPicking = false;
     setData();
 }
 
 // Roll 2 button: rolls 2 chunks from all selected chunks
 let roll2Canvas = function(override) {
-    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || (((!tempChunks['selected'] || Object.keys(tempChunks['selected']).length < 1) && !isPicking) || ((!tempChunks['potential'] || Object.keys(tempChunks['potential']).length < 1) && isPicking)))) {
+    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen || (((!tempChunks['selected'] || Object.keys(tempChunks['selected']).length < 1) && !isPicking) || ((!tempChunks['potential'] || Object.keys(tempChunks['potential']).length < 1) && isPicking)))) {
         return;
     }
     if (checkFalseRules() && chunkTasksOn) {
@@ -3442,7 +3238,7 @@ let roll2Canvas = function(override) {
         }
     }
     if (settings['cinematicRoll'] && !onMobile && mid !== roll5Mid && numToRoll === 2) {
-        $('.roll2').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`).addClass('roll2-preloading').removeClass('roll2').attr('disabled', true);
+        $('.roll2').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`).addClass('roll2-preloading').removeClass('roll2').attr('disabled', true);
         openRollChunkCanvas(savedEl, savedEl.indexOf(rands[0]), sNums[0], savedEl.indexOf(rands[1]), sNums[1]);
     }
     setData();
@@ -3451,7 +3247,7 @@ let roll2Canvas = function(override) {
 
 // Unpicks a random unlocked chunk
 let unpickCanvas = function() {
-    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || randomModalOpen || userTasksModalOpen || randomListModalOpen || statsErrorModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || (!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length < 1))) {
+    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen || (!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length < 1))) {
         return;
     }
     if (checkFalseRules() && chunkTasksOn) {
@@ -3475,7 +3271,7 @@ let unpickCanvas = function() {
     $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
     $('#chunkInfo1').text('Unlocked chunks: ' + (!!tempChunks['unlocked'] ? Object.keys(tempChunks['unlocked']).length : 0));
     if (settings['cinematicRoll'] && !onMobile && mid !== roll5Mid) {
-        $('.unpick').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`).addClass('unpick-preloading').removeClass('unpick').attr('disabled', true);
+        $('.unpick').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`).addClass('unpick-preloading').removeClass('unpick').attr('disabled', true);
         openRollChunkCanvas(el, rand, null, undefined, undefined, true);
     } else {
         scrollToChunkCanvas(el[rand]);
@@ -3516,13 +3312,14 @@ let calcCurrentChallengesCanvas = function(useOld, proceed, fromLoadData, inputT
     unlockedSections = combineJSONs(unlockedSections, findConnectedSections({...tempChunks['unlocked'], ...manualAreas} || {}, {...unlockedSections, ...tempSections}));
     let sectionsValid = true;
     !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).some((chunk) => {
-        if (!unlockedSections.hasOwnProperty(chunk) && chunkInfo['sections'].hasOwnProperty(chunk) && Object.keys(chunkInfo['sections'][chunk]).filter((section) => section !== "0").length > 0) {
+        if ((!unlockedSections.hasOwnProperty(chunk) || Object.keys(unlockedSections[chunk]).filter((section) => unlockedSections[chunk][section]).length === 0) && chunkInfo['sections'].hasOwnProperty(chunk) && Object.keys(chunkInfo['sections'][chunk]).filter((section) => section !== "0").length > 0) {
             if (fromLoadData) {
                 calcCurrentChallengesCanvas(useOld);
                 sectionsValid = false;
             } else if (testMode || !(viewOnly || locked)) {
                 openChunkSectionPicker(chunk, true);
                 sectionsValid = false;
+                $(`.calculating .display-button`).text('Select Accessible Sections');
             } else if (inEntry) {
                 sectionsValid = false;
             } else if (viewOnly || locked) {
@@ -3544,10 +3341,11 @@ let calcCurrentChallengesCanvas = function(useOld, proceed, fromLoadData, inputT
         setCalculating('.panel-active', useOld);
         setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true, true);
         myWorker.terminate();
-        myWorker = new Worker("./worker.js?v=6.5.20");
+        myWorker = new Worker("./worker.js?v=6.9.8");
         myWorker.onmessage = workerOnMessage;
-        myWorker.postMessage(['current', tempChunks['unlocked'], rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill, userTasks, manualPrimary]);
-        workerOut = 1;
+        myWorker.postMessage(['current', tempChunks['unlocked'], rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill, userTasks, manualPrimary, updateLevel]);
+        workersOut['current'] = true;
+        workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
     }
 }
 
@@ -3780,30 +3578,30 @@ let redirectPanelCanvas = function(name) {
 }
 
 // Highlights outside borders of unlocked areas
-let chunkBordersCanvas = function() {
-    ctx.beginPath();
-    ctx.strokeStyle = settings['unlockedBorderColor'] ? settings['unlockedBorderColor'] : '#FF0000';
-    ctx.lineWidth = 3;
+let chunkBordersCanvas = function(ctxIn) {
+    ctxIn.beginPath();
+    ctxIn.strokeStyle = settings['unlockedBorderColor'] ? settings['unlockedBorderColor'] : '#FF0000';
+    ctxIn.lineWidth = 3;
     !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).forEach((chunkId) => {
         chunkCoords = convertToXY(chunkId);
         if (!tempChunks['unlocked'].hasOwnProperty(parseInt(chunkId) + 1)) {
-            ctx.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
-            ctx.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
+            ctxIn.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
+            ctxIn.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
         }
         if (!tempChunks['unlocked'].hasOwnProperty(parseInt(chunkId) - 1)) {
-            ctx.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
-            ctx.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
+            ctxIn.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
+            ctxIn.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
         }
         if (!tempChunks['unlocked'].hasOwnProperty(parseInt(chunkId) + skip + rowSize)) {
-            ctx.moveTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
-            ctx.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
+            ctxIn.moveTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
+            ctxIn.lineTo(dragTotalX + (totalZoom * ((chunkCoords.x + 1) * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
         }
         if (!tempChunks['unlocked'].hasOwnProperty(parseInt(chunkId) - skip - rowSize)) {
-            ctx.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
-            ctx.lineTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
+            ctxIn.moveTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * (chunkCoords.y * imgH / (fullSize / rowSize))));
+            ctxIn.lineTo(dragTotalX + (totalZoom * (chunkCoords.x * imgW / rowSize)), dragTotalY + (totalZoom * ((chunkCoords.y + 1) * imgH / (fullSize / rowSize))));
         }
     });
-    ctx.stroke();
+    ctxIn.stroke();
 }
 
 // Loaded when page is ready
@@ -3847,11 +3645,12 @@ $(document).ready(function() {
 // ------------------------------------------------------------
 
 // Recieve message from worker
-let myWorker = new Worker("./worker.js?v=6.5.20");
-let myWorker2 = new Worker("./worker.js?v=6.5.20");
-let rollableQuestWorkers = {};
-let queuedRollableQuests = [];
+let myWorker = new Worker("./worker.js?v=6.9.8");
+let myWorker2 = new Worker("./worker.js?v=6.9.8");
 let workerOnMessage = function(e) {
+    if (e.data[0] === 'reload') {
+        window.location.reload();
+    }
     if (lastUpdated + 2000000 < Date.now() && !hasUpdate) {
         lastUpdated = Date.now();
         databaseRef.child('version').once('value', function(snap) {
@@ -3884,9 +3683,9 @@ let workerOnMessage = function(e) {
         if (e.data[0] === 'current') {
             workerOut = 0;
         }
-        if (workerOut === 0) {
-            chunkInfo = e.data[3];
-            if (e.data[0] === 'future') {
+        chunkInfo = e.data[3];
+        if (e.data[0] === 'future') {
+            if (workersOut['future'] === infoLockedId) {
                 futureChunkData = e.data[2];
                 futureUnlockedSections = e.data[15];
                 futurePossibleAreas = {};
@@ -3896,183 +3695,131 @@ let workerOnMessage = function(e) {
                 let challengeStr = calcFutureChallenges2(e.data[1], e.data[2]);
                 expandChallengeStr = challengeStr;
                 $('.panel-challenges').html(challengeStr || 'None');
-                $('#infochallenges .expand').show();
                 $('.expand').show();
-            } else if (e.data[0].startsWith('rollable quest (log only): ')) {
-                const quest = e.data[0].replace('rollable quest (log only): ', '');
-                console.log(quest, e.data[9]);
-
-                if (rollableQuestWorkers[quest]) {
-                    rollableQuestWorkers[quest].terminate();
-                    delete rollableQuestWorkers[quest];
-                }
-            } else if (e.data[0].startsWith('rollable quest: ')) {
-                const quest = e.data[0].replace('rollable quest: ', '');
-                if (questProgress[quest] === 'Complete the quest') {
-                    console.log(queuedRollableQuests.length, 'completed quest:', quest);
-                    if (rollableQuests[quest]) {
-                        delete rollableQuest[quest];
-                    }
-                } else if (e.data[9][quest] && e.data[9][quest] === 'Complete the quest' && !rollableQuests[quest]) {
-                    console.log(queuedRollableQuests.length, 'rollable quest:', quest);
-                    rollableQuests[quest] = true;
-                }
-                else {
-                    console.log(queuedRollableQuests.length, 'unrollable quest:', quest);
-                }
-                
-                if (rollableQuestWorkers[quest]) {
-                    rollableQuestWorkers[quest].terminate();
-                    delete rollableQuestWorkers[quest];
-                }
-                if (queuedRollableQuests.length) {
-                    const [queuedQuest, queuedData] = queuedRollableQuests.pop();
-                    const worker = new Worker("./worker.js?v=6.3.3");
-                    worker.onmessage = workerOnMessage
-                    worker.postMessage(queuedData);
-                    rollableQuestWorkers[queuedQuest] = worker;
-                } else if (!Object.keys(rollableQuestWorkers).length){
-                    $('#calcRollableQuests').css({ 'opacity': 100, 'cursor': 'pointer' }).prop('disabled', false).removeClass('disabled');
-                    if (!testMode && !viewOnly && !locked) {
-                        localStorage.setItem(`rollableQuests-${mid}`, JSON.stringify(rollableQuests));
-                    }
-                }
-            } else if (e.data[0] === 'current') {
-                if (settings['newTasks'] && chunkJustRolled) {
-                    openNewTasksModal(calcFutureChallenges2(e.data[1], e.data[2]).replaceAll(", 'future'", ", ''").replaceAll('</span>,', '</span><br />') || 'None');
-                }
-                globalValids = e.data[1];
-                baseChunkData = e.data[2];
-                onlyInitialData = false;
-                highestCurrent = e.data[4];
-                questPointTotal = e.data[6];
-                highestOverall = e.data[7];
-                dropRatesGlobal = e.data[8];
-                questProgress = e.data[9];
-                diaryProgress = e.data[10];
-                skillQuestXp = e.data[11];
-                savedChunks = e.data[12];
-                dropTablesGlobal = e.data[13];
-                bestEquipmentAltsGlobal = e.data[14];
-                unlockedSections = e.data[15];
-                combatPointTotal = e.data[16];
-                highestOverallCompleted = e.data[17];
-                possibleAreas = {};
-                Object.keys(e.data[12]).filter(area => { return e.data[12][area] === true }).forEach((area) => {
-                    possibleAreas[area] = true;
-                });
-                tempChallengeArrSaved = e.data[5];
-                numClueTasks = {
-                    'beginner': 0,
-                    'easy': 0,
-                    'medium': 0,
-                    'hard': 0,
-                    'elite': 0,
-                    'master': 0
-                };
-                numClueTasksPossible = {
-                    'beginner': 0,
-                    'easy': 0,
-                    'medium': 0,
-                    'hard': 0,
-                    'elite': 0,
-                    'master': 0
-                };
-                possibleClueTasks = {
-                    'beginner': [],
-                    'easy': [],
-                    'medium': [],
-                    'hard': [],
-                    'elite': [],
-                    'master': []
-                };
-                !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter(task => { return chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('ClueTier') }).forEach((task) => {
-                    numClueTasks[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
-                    if (globalValids.hasOwnProperty('Nonskill') && globalValids['Nonskill'].hasOwnProperty(task)) {
-                        numClueTasksPossible[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
-                        possibleClueTasks[chunkInfo['challenges']['Nonskill'][task]['ClueTier']].push(task);
-                    }
-                });
-                starRegionsPossible = {
-                    "Asgarnia": 0,
-                    "Crandor and Karamja": 0,
-                    "Feldip Hills and the Isle of Souls": 0,
-                    "Fossil Island and Mos Le'Harmless": 0,
-                    "Fremennik Lands and Lunar Isle": 0,
-                    "Great Kourend": 0,
-                    "Kandarin": 0,
-                    "Kebos Lowlands": 0,
-                    "Kharidian Desert": 0,
-                    "Misthalin": 0,
-                    "Morytania": 0,
-                    "Piscatoris and the Gnome Stronghold": 0,
-                    "Tirannwn": 0,
-                    "Varlamore": 0,
-                    "Wilderness": 0
-                };
-                starRegions = {
-                    "Asgarnia": 0,
-                    "Crandor and Karamja": 0,
-                    "Feldip Hills and the Isle of Souls": 0,
-                    "Fossil Island and Mos Le'Harmless": 0,
-                    "Fremennik Lands and Lunar Isle": 0,
-                    "Great Kourend": 0,
-                    "Kandarin": 0,
-                    "Kebos Lowlands": 0,
-                    "Kharidian Desert": 0,
-                    "Misthalin": 0,
-                    "Morytania": 0,
-                    "Piscatoris and the Gnome Stronghold": 0,
-                    "Tirannwn": 0,
-                    "Varlamore": 0,
-                    "Wilderness": 0
-                };
-                !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter(task => { return chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('StarRegion') }).forEach((task) => {
-                    starRegionsPossible[chunkInfo['challenges']['Nonskill'][task]['StarRegion']]++;
-                    if (globalValids.hasOwnProperty('Nonskill') && globalValids['Nonskill'].hasOwnProperty(task)) {
-                        starRegions[chunkInfo['challenges']['Nonskill'][task]['StarRegion']]++;
-                    }
-                });
-                if (!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length < 100) {
-                    calcCurrentChallenges2(e.data[5]);
-                } else {
-                    $('.panel-active.calculating > i').remove();
-                    $('.panel-active > .calculating').removeClass('outer-loading-bar').html(`<div class='noscroll display-button' onclick='calcCurrentChallenges2()'>Show New Tasks</div>`);
-                }
-                searchModalOpen && searchWithinChunks();
-                highestModalOpen && openHighest();
-                highest2ModalOpen && openHighest2();
-                manualAreasModalOpen && searchManualAreas();
-                chunkSectionsModalOpen && searchChunkSections();
-                addEquipmentModalOpen && searchAddEquipment();
-                checkSlayerLocked();
-                checkConstructionLocked();
-                settings['autoWalkableRollable'] && chunkJustRolled && selectAllNeighborsCanvas();
-                chunkJustRolled = false;
             }
+            workersOut['future'] = false;
+            workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
+        } else if (e.data[0] === 'current') {
+            workersOut['current'] = false;
+            workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
+            if (settings['newTasks'] && chunkJustRolled) {
+                openNewTasksModal(calcFutureChallenges2(e.data[1], e.data[2]).replaceAll(", 'future'", ", ''").replaceAll('</span>,', '</span><br />') || 'None');
+            }
+            globalValids = e.data[1];
+            baseChunkData = e.data[2];
+            onlyInitialData = false;
+            highestCurrent = e.data[4];
+            questPointTotal = e.data[6];
+            highestOverall = e.data[7];
+            dropRatesGlobal = e.data[8];
+            questProgress = e.data[9];
+            diaryProgress = e.data[10];
+            skillQuestXp = e.data[11];
+            savedChunks = e.data[12];
+            dropTablesGlobal = e.data[13];
+            bestEquipmentAltsGlobal = e.data[14];
+            unlockedSections = e.data[15];
+            combatPointTotal = e.data[16];
+            highestOverallCompleted = e.data[17];
+            bisUpgrades = e.data[18];
+            bankMemoryFormat = e.data[19];
+            globalValidsBoosts = e.data[20];
+            possibleAreas = {};
+            Object.keys(e.data[12]).filter(area => { return e.data[12][area] === true }).forEach((area) => {
+                possibleAreas[area] = true;
+            });
+            tempChallengeArrSaved = e.data[5];
+            numClueTasks = {
+                'beginner': 0,
+                'easy': 0,
+                'medium': 0,
+                'hard': 0,
+                'elite': 0,
+                'master': 0
+            };
+            numClueTasksPossible = {
+                'beginner': 0,
+                'easy': 0,
+                'medium': 0,
+                'hard': 0,
+                'elite': 0,
+                'master': 0
+            };
+            possibleClueTasks = {
+                'beginner': [],
+                'easy': [],
+                'medium': [],
+                'hard': [],
+                'elite': [],
+                'master': []
+            };
+            !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter(task => { return chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('ClueTier') }).forEach((task) => {
+                numClueTasks[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
+                if (globalValids.hasOwnProperty('Nonskill') && globalValids['Nonskill'].hasOwnProperty(task)) {
+                    numClueTasksPossible[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
+                    possibleClueTasks[chunkInfo['challenges']['Nonskill'][task]['ClueTier']].push(task);
+                }
+            });
+            starRegionsPossible = {
+                "Asgarnia": 0,
+                "Crandor and Karamja": 0,
+                "Feldip Hills and the Isle of Souls": 0,
+                "Fossil Island and Mos Le'Harmless": 0,
+                "Fremennik Lands and Lunar Isle": 0,
+                "Great Kourend": 0,
+                "Kandarin": 0,
+                "Kebos Lowlands": 0,
+                "Kharidian Desert": 0,
+                "Misthalin": 0,
+                "Morytania": 0,
+                "Piscatoris and the Gnome Stronghold": 0,
+                "Tirannwn": 0,
+                "Varlamore": 0,
+                "Wilderness": 0
+            };
+            starRegions = {
+                "Asgarnia": 0,
+                "Crandor and Karamja": 0,
+                "Feldip Hills and the Isle of Souls": 0,
+                "Fossil Island and Mos Le'Harmless": 0,
+                "Fremennik Lands and Lunar Isle": 0,
+                "Great Kourend": 0,
+                "Kandarin": 0,
+                "Kebos Lowlands": 0,
+                "Kharidian Desert": 0,
+                "Misthalin": 0,
+                "Morytania": 0,
+                "Piscatoris and the Gnome Stronghold": 0,
+                "Tirannwn": 0,
+                "Varlamore": 0,
+                "Wilderness": 0
+            };
+            !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter(task => { return chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('StarRegion') }).forEach((task) => {
+                starRegionsPossible[chunkInfo['challenges']['Nonskill'][task]['StarRegion']]++;
+                if (globalValids.hasOwnProperty('Nonskill') && globalValids['Nonskill'].hasOwnProperty(task)) {
+                    starRegions[chunkInfo['challenges']['Nonskill'][task]['StarRegion']]++;
+                }
+            });
+            if (!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length < 100) {
+                calcCurrentChallenges2(e.data[5]);
+            } else {
+                $('.panel-active.calculating > i').remove();
+                $('.panel-active > .calculating').removeClass('outer-loading-bar').html(`<div class='noscroll display-button' onclick='calcCurrentChallenges2()'>Show New Tasks</div>`);
+            }
+            searchModalOpen && searchWithinChunks();
+            highestModalOpen && openHighest();
+            highest2ModalOpen && openHighest2();
+            manualAreasModalOpen && searchManualAreas();
+            chunkSectionsModalOpen && searchChunkSections();
+            addEquipmentModalOpen && searchAddEquipment();
+            bisUpgradesModalOpen && closeBisUpgrades();
+            checkSlayerLocked();
+            checkConstructionLocked();
+            (testMode || !(viewOnly || inEntry || locked)) && checkQuestChunks();
+            settings['chunkNeighboursOptions']['autoWalkableRollable'] && chunkJustRolled && selectAllNeighborsCanvas();
+            chunkJustRolled = false;
         }
     }
-}
-
-let getQuestPrerequisites = function(quest) {
-    var prereqs = []
-    for (let questChallenge of Object.values(chunkInfo['challenges']['Quest'])) {
-        if (questChallenge.BaseQuest !== quest || !questChallenge.Tasks) {
-            continue;
-        }
-
-        for (let [task, taskType] of Object.entries(questChallenge.Tasks)) {
-            if (taskType !== "Quest" || task.startsWith(`~|${quest}|~`) || task.endsWith(`[+]`)) {
-                continue;
-            }
-
-            let prereqQuest = chunkInfo['challenges']['Quest'][task].BaseQuest;
-            if (!prereqs.includes(prereqQuest)) {
-                prereqs.push(prereqQuest)
-            }
-        }
-    }
-    return prereqs;
 }
 
 // Logs error to firebase
@@ -4131,6 +3878,24 @@ $(document).ready(function() {
     !window.location.href.split('?')[1] && $('.loading').hide();
     checkMID(window.location.href.split('?')[1]);
     console.info('Chunk Picker V2 - Version', currentVersion);
+
+    const currentDate = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
+    if (currentDate.getDate() === 1 && currentDate.getMonth() === 3) { // April 1
+        $('html').addClass('hide-cursor');
+        const cursors = ["Colossal_blade.png", "Curved_bone.png", "Dragon_2h_sword.png", "Dragon_dagger(p++).png", "Dragon_longsword.png", "Dragon_spear.png", "Hill_giant_club.png", "Knife.png", "Mithril_scimitar.png", "Obsidian_cape.png", "Osmumten's_fang.png", "Skull_sceptre_(i).png", "Trout.png", "Twinflame_staff.png", "Wolfbane.png", "Armadyl_godsword.png"];
+        let midNumTotal = currentDate.getUTCFullYear() + 7;
+        if (!!window.location.href.split('?')[1]) {
+            window.location.href.split('?')[1].split('').forEach((letter) => {
+                midNumTotal += letter.charCodeAt(0);
+            });
+        } else {
+            midNumTotal = 3;
+        }
+        const cursorImage = `./resources/cursors/${cursors[midNumTotal % cursors.length]}`;
+        $('head').append(`<style>.hide-cursor * { cursor: url('${cursorImage}') 0 0, auto !important; }</style>`);
+    } else if (currentDate.getMonth() === 11) { // December
+        $('.avatar img').attr('src', './source-chunk-avatar-hat.png');
+    }
 
     $('.mid').on('input', function(e) {
         if ((!(/^[a-zA-Z]+$/).test(e.target.value) && e.target.value !== '') || e.target.value.length > 4) {
@@ -4291,14 +4056,6 @@ $(document).ready(function() {
         }
     });
 
-    $('.username').on('input', function(e) {
-        if (e.target.value.length < 1) {
-            $('#highscoreoptin').prop('disabled', true);
-        } else {
-            $('#highscoreoptin').prop('disabled', false);
-        }
-    });
-
     $('.mid').on('keypress', function(e) {
         let keycode = (e.keyCode ? e.keyCode : e.which);
         if (keycode == '13') {
@@ -4349,13 +4106,6 @@ $(document).ready(function() {
         }
     });
 
-    $('.username').on('keypress', function(e) {
-        let keycode = (e.keyCode ? e.keyCode : e.which);
-        if (keycode == '13' && !$('#highscoreoptin').prop('disabled')) {
-            $('#highscoreoptin').click();
-        }
-    });
-
     $('#searchPlayerMaps').on('keypress', function(e) {
         let keycode = (e.keyCode ? e.keyCode : e.which);
         if (keycode == '13' && !$('#searchPlayerMapsButton').prop('disabled')) {
@@ -4368,38 +4118,11 @@ $(document).ready(function() {
     }, function() {
         $(this).removeClass('fa-unlock-alt').addClass('fa-lock');
     });
-
-    $('.mid-friend').on('input', function(e) {
-        if ((!(/^[a-zA-Z]+$/).test(e.target.value) && e.target.value !== '') || e.target.value.length > 4) {
-            $(this).val(prevValueMidFriend);
-        } else {
-            $(this).val(e.target.value.toUpperCase());
-            prevValueMidFriend = e.target.value;
-            if (e.target.value.length === 3 || e.target.value.length === 4) {
-                midFriendGood = true;
-                checkIfGoodFriend();
-            } else {
-                midFriendGood = false;
-                $('#submit-friend-button').prop('disabled', true);
-            }
-        }
-    });
-
-    $('.name-friend').on('input', function(e) {
-        prevValueMidFriend = e.target.value;
-        if (e.target.value.length > 0) {
-            nameFriendGood = true;
-            checkIfGoodFriend();
-        } else {
-            nameFriendGood = false;
-            $('#submit-friend-button').prop('disabled', true);
-        }
-    });
 });
 
 // [Mobile] Mobile equivalent to 'mousedown', starts drag sequence
 $('body').on('touchstart', function(ev) {
-    if (onMobile && !atHome && !inEntry && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !rulesModalOpen && !settingsModalOpen && !randomModalOpen && !userTasksModalOpen && !randomListModalOpen && !statsErrorModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !exitSandboxWarningModalOpen && !mobileMenuOpen && !mobileTasksOpen && !mobileChunkMenuOpen && !customizeTopbarModalOpen) {
+    if (onMobile && !atHome && !inEntry && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !rulesModalOpen && !settingsModalOpen && !userTasksModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !exitSandboxWarningModalOpen && !mobileMenuOpen && !mobileTasksOpen && !mobileChunkMenuOpen && !customizeTopbarModalOpen && !questChunksModalOpen) {
         clickX = ev.changedTouches[0].pageX;
         clickY = ev.changedTouches[0].pageY;
     }
@@ -4407,7 +4130,7 @@ $('body').on('touchstart', function(ev) {
 
 // [Mobile] Mobile equivalent to 'mouseup', ends drag sequence
 $('body').on('touchend', function(ev) {
-    if (onMobile && !atHome && !inEntry && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !rulesModalOpen && !settingsModalOpen && !randomModalOpen && !userTasksModalOpen && !randomListModalOpen && !statsErrorModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !exitSandboxWarningModalOpen && !mobileMenuOpen && !mobileTasksOpen && !mobileChunkMenuOpen && !customizeTopbarModalOpen) {
+    if (onMobile && !atHome && !inEntry && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !rulesModalOpen && !settingsModalOpen && !userTasksModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !exitSandboxWarningModalOpen && !mobileMenuOpen && !mobileTasksOpen && !mobileChunkMenuOpen && !customizeTopbarModalOpen && !questChunksModalOpen) {
         prevScrollLeft = prevScrollLeft + scrollLeft;
         prevScrollTop = prevScrollTop + scrollTop;
     }
@@ -4459,13 +4182,12 @@ $(document).on({
             if (questStepsModalOpen && !detailsModalOpen) { closeQuestSteps(); modalJustClosed = true; }
             if (methodsModalOpen && !detailsModalOpen) { closeMethods(); modalJustClosed = true; }
             if (searchModalOpen && !searchDetailsModalOpen && !detailsModalOpen) { closeSearch(); modalJustClosed = true; }
-            if (detailsModalOpen && !searchDetailsModalOpen) { closeChallengeDetails(); modalJustClosed = true; }
             if (rulesModalOpen && !presetWarningModalOpen) { closeRules(); modalJustClosed = true; }
             if (settingsModalOpen && !mapIntroOpen) { closeSettings(); modalJustClosed = true; }
-            if (randomListModalOpen) { closeRandomList(); modalJustClosed = true; }
-            if (statsErrorModalOpen) { closeStatsError(); modalJustClosed = true; }
+            if (highestModalOpen && !addEquipmentModalOpen && !searchDetailsModalOpen && !detailsModalOpen && !bisUpgradesModalOpen) { closeHighest(); modalJustClosed = true; }
+            if (detailsModalOpen && !searchDetailsModalOpen) { closeChallengeDetails(); modalJustClosed = true; }
             if (searchDetailsModalOpen) { closeSearchDetails(); modalJustClosed = true; }
-            if (highestModalOpen && !addEquipmentModalOpen) { closeHighest(); modalJustClosed = true; }
+            if (bisUpgradesModalOpen && !addEquipmentModalOpen) { closeBisUpgrades(); modalJustClosed = true; }
             if (completeModalOpen) { closeComplete(); modalJustClosed = true; }
             if (addEquipmentModalOpen) { closeAddEquipment(); modalJustClosed = true; }
             if (stickerModalOpen) { closeSticker(); modalJustClosed = true; }
@@ -4487,10 +4209,10 @@ $(document).on({
             if (customizeTopbarModalOpen) { closeCustomizeTopbar(); modalJustClosed = true; }
             if (userTasksListModalOpen) { closeUserTasksList(); modalJustClosed = true; }
 
-            if (testMode && !modalJustClosed && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !rulesModalOpen && !settingsModalOpen && !randomModalOpen && !userTasksModalOpen && !randomListModalOpen && !statsErrorModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !notesModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen) {
+            if (testMode && !modalJustClosed && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !rulesModalOpen && !settingsModalOpen && !userTasksModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !notesModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !questChunksModalOpen) {
                 warnExitSandbox();
             }
-        } else if ((e.keyCode === 37 || e.keyCode === 38 || e.keyCode === 39 || e.keyCode === 40) && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !rulesModalOpen && !settingsModalOpen && !randomModalOpen && !userTasksModalOpen && !randomListModalOpen && !statsErrorModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !notesModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen) {
+        } else if ((e.keyCode === 37 || e.keyCode === 38 || e.keyCode === 39 || e.keyCode === 40) && !importMenuOpen && !highscoreMenuOpen && !helpMenuOpen && !patchNotesOpen && !manualModalOpen && !detailsModalOpen && !rulesModalOpen && !settingsModalOpen && !userTasksModalOpen && !searchModalOpen && !searchDetailsModalOpen && !highestModalOpen && !highest2ModalOpen && !methodsModalOpen && !completeModalOpen && !notesModalOpen && !addEquipmentModalOpen && !stickerModalOpen && !backlogSourcesModalOpen && !chunkHistoryModalOpen && !challengeAltsModalOpen && !manualOuterModalOpen && !monsterModalOpen && !slayerLockedModalOpen && !constructionLockedModalOpen && !rollChunkModalOpen && !questStepsModalOpen && !friendsListModalOpen && !friendsAddModalOpen && !passiveSkillModalOpen && !mapIntroOpen && !xpRewardOpen && !manualAreasModalOpen && !chunkSectionsModalOpen && !chunkSectionPickerModalOpen && !slayerMasterInfoModalOpen && !doableClueStepsModalOpen && !clueChunksModalOpen && !notesOpen && !newTasksOpen && !clipboardModalOpen && !overlaysModalOpen && !userTasksListModalOpen && !userTaskDeleteConfirmationModalOpen && !questChunksModalOpen) {
             e.preventDefault();
         }
     }
@@ -4501,24 +4223,6 @@ $(document).on({
 // Button Functions
 
 // ----------------------------------------------------------
-
-// Toggle functionality for if neighbors are to be selected on chunk pick
-let toggleNeighbors = function(value, extra) {
-    if (locked && extra !== 'startup') {
-        return;
-    }
-    autoSelectNeighbors = value;
-    extra !== 'startup' && !locked && setData();
-}
-
-// Toggle functionality for if other selected chunks are set to unlocked after chunk pick
-let toggleRemove = function(value, extra) {
-    if (locked && extra !== 'startup') {
-        return;
-    }
-    autoRemoveSelected = value;
-    extra !== 'startup' && !locked && setData();
-}
 
 // Toggle functionality for showing chunk ids
 let toggleIds = function(value) {
@@ -4550,10 +4254,16 @@ let exportFunc = function(type) {
         navigator.clipboard.writeText(tasksTemp);
     } else if (type === 'rules') {
         navigator.clipboard.writeText(JSON.stringify(rules));
+    } else if (type === 'equipment') {
+        navigator.clipboard.writeText(bankMemoryFormat);
     } else if (type === 'plugin' && (testMode || !(viewOnly || inEntry || locked))) {
         calcCurrentChallengesCanvas(true, true);
     } else if (type === 'assign' && (testMode || !(viewOnly || inEntry || locked))) {
         selectAllNeighborsCanvas();
+    } else if (type === 'fullmap') {
+        $('#fullmap-clipboard-button').html('<i class="spin fa-solid fa-spinner"></i>');
+        createScreenshot();
+        return;
     }
     closeClipboard();
 }
@@ -4571,7 +4281,7 @@ let importFunc = function() {
 
 // Checks if URL is formatted correctly, then imports it into the map
 let importFromURL = function() {
-    $('#import2').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+    $('#import2').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
     $('.url').removeClass('wrong');
     $('.url-err').css('visibility', 'hidden');
     let url = $('.url').val();
@@ -4638,7 +4348,7 @@ let importFromURL = function() {
             calcCurrentChallengesCanvas();
             setTimeout(function() {
                 $('#import-menu').css('opacity', 1);
-                $('#import2').prop('disabled', true).html('Unlock');
+                $('#import2').prop('disabled', true).text('Unlock');
                 $('.url').val('');
                 importMenuOpen = false;
             }, 500);
@@ -4657,69 +4367,11 @@ let exitImportMenu = function() {
     $('#import-menu').css({ 'opacity': 0 }).hide();
     setTimeout(function() {
         $('#import-menu').css('opacity', 1);
-        $('#import2').prop('disabled', true).html('Unlock');
+        $('#import2').prop('disabled', true).text('Unlock');
         $('.url').val('');
         $('.url').removeClass('wrong');
         $('.url-err').css('visibility', 'hidden');
         importMenuOpen = false;
-    }, 500);
-}
-
-// Opens the highscores menu
-let highscoreFunc = function() {
-    $('.username').focus();
-    highscoreMenuOpen = true;
-    $('#highscore-menu').css('opacity', 1).show();
-    settingsOpen = false;
-    $('.settings-menu').hide();
-    $('.settings').css({ 'color': 'var(--colorText)' });
-}
-
-// Sets username for the highscores
-let highscoreOptIn = function() {
-    $('#highscoreoptin').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
-    let oldUsername = userName;
-    userName = $('.username').val();
-    databaseRef.child('highscores/players').once('value', function(snap) {
-        if (snap.val().hasOwnProperty(userName.toLowerCase())) {
-            $('#myModal9').show();
-            $('#highscoreoptin').prop('disabled', true).html('Save Username');
-        } else {
-            setTimeout(function() {
-                setUsername(oldUsername);
-                $('.highscoretoggle').html('Change chunk stats username<i class="pic fas fa-trophy"></i>');
-                $('#highscore-menu').css({ 'opacity': 0 }).hide();
-                $('#highscore-menu2').css({ 'opacity': 1 }).show();
-                $('#populateButton').attr({ 'href': 'https://chunk-stats.web.app/user/' + userName });
-                setTimeout(function() {
-                    $('#highscore-menu').css('opacity', 1);
-                    $('#highscoreoptin').prop('disabled', true).html('Save Username');
-                    $('.username').val('');
-                }, 500);
-            }, 1000);
-        }
-    });
-}
-
-// Exits the highscores menu
-let exitHighscoreMenu = function() {
-    $('#highscore-menu').css({ 'opacity': 0 }).hide();
-    setTimeout(function() {
-        $('#highscore-menu').css('opacity', 1);
-        $('#highscoreoptin').prop('disabled', true).html('Save Username');
-        $('.username').val('');
-        highscoreMenuOpen = false;
-    }, 500);
-}
-
-// Exits the highscores menu2
-let exitHighscoreMenu2 = function() {
-    $('#highscore-menu2').css({ 'opacity': 0 }).hide();
-    setTimeout(function() {
-        $('#highscore-menu2').css('opacity', 1);
-        $('#highscoreoptin').prop('disabled', true).html('Save Username');
-        $('.username').val('');
-        highscoreMenuOpen = false;
     }, 500);
 }
 
@@ -4740,13 +4392,13 @@ let dismissHelp = function() {
 // Exits the pick warning window
 let cancelPickWarning = function() {
     pickChunkWarningModalOpen = false;
-    $('#myModal41').hide();
+    $('#rollWarningModal').remove();
 }
 
 // Exits the roll 2 warning window
 let cancelRoll2Warning = function() {
     roll2ChunkWarningModalOpen = false;
-    $('#myModal44').hide();
+    $('#roll2WarningModal').remove();
 }
 
 // Opens the patch notes
@@ -4754,16 +4406,17 @@ let openPatchNotesModal = function(fromClick) {
     if (hasUpdate && fromClick) {
         location.reload();
     } else if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('patchNotesModal', onMobile);
         onMobile && hideMobileMenu();
         patchNotesOpen = true;
-        $('#myModal24').show();
+        $('#patchNotesModal').show();
         modalOutsideTime = Date.now();
     }
 }
 
 // Exits the patch notes
 let dismissPatchNotes = function() {
-    $('#myModal24').hide();
+    $('#patchNotesModal').remove();
     patchNotesOpen = false;
     patchNotesOpenSoon = false;
     !locked && setData();
@@ -4772,12 +4425,13 @@ let dismissPatchNotes = function() {
 // Opens the chunk notes modal
 let openChunkNotesModal = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('chunkNotesModal', onMobile);
         onMobile && hideMobileMenu();
         notesOpen = true;
         $('#save-chunk-notes-button').text((signedIn || testMode) ? (notesEditing ? 'Save' : 'Edit') : 'Exit');
         $('#chunk-notes-data textarea').attr('disabled', !(signedIn || testMode)).val((!!chunkNotes && Object.keys(chunkNotes).length > 0) ? chunkNotes : "").hide();
-        $('#chunk-notes-markdown-text').html(marked.parse(chunkNotes || ''));
-        $('#myModal35').show();
+        $('#chunk-notes-markdown-text').html(DOMPurify.sanitize(marked.parse(chunkNotes || '')));
+        $('#chunkNotesModal').show();
         modalOutsideTime = Date.now();
         document.getElementById('chunk-notes-data').scrollTop = 0;
     }
@@ -4786,23 +4440,23 @@ let openChunkNotesModal = function() {
 // Saves the chunk notes
 let saveChunkNotes = function() {
     if (!(signedIn || testMode)) {
-        $('#myModal35').hide();
+        $('#chunkNotesModal').remove();
         notesOpen = false;
         !locked && setData();
     } else {
         notesEditing = !notesEditing;
         if (notesEditing) {
             $('#save-chunk-notes-button').text('Save');
-            $('#myModal35 .manual-close').hide();
+            $('#chunkNotesModal .manual-close').hide();
             $('#chunk-notes-data textarea').show();
             $('#chunk-notes-markdown-text').hide();
         } else {
             $('#save-chunk-notes-button').text('Edit');
-            $('#myModal35 .manual-close').show();
+            $('#chunkNotesModal .manual-close').show();
             $('#chunk-notes-data textarea').hide();
             $('#chunk-notes-markdown-text').show();
             chunkNotes = $('#chunk-notes-data textarea').val() || '';
-            $('#chunk-notes-markdown-text').html(marked.parse(chunkNotes));
+            $('#chunk-notes-markdown-text').html(DOMPurify.sanitize(marked.parse(chunkNotes)));
             document.getElementById('chunk-notes-data').scrollTop = 0;
             !locked && setData();
         }
@@ -4811,16 +4465,17 @@ let saveChunkNotes = function() {
 
 // Opens the new chunk tasks modal
 let openNewTasksModal = function(data, expandFuture) {
+    modal.generate('newTasksModal', onMobile);
     newTasksOpen = true;
     $('.new-tasks-title').text(expandFuture ? 'Potential Chunk Tasks' : 'New Chunk Tasks');
     $('.new-tasks-data').html(data);
-    $('#myModal36').show();
+    $('#newTasksModal').show();
     modalOutsideTime = Date.now();
 }
 
 // Closes the new chunk tasks modal
 let closeNewTasks = function() {
-    $('#myModal36').hide();
+    $('#newTasksModal').remove();
     newTasksOpen = false;
     modalOutsideTime = Date.now();
 }
@@ -4860,6 +4515,9 @@ let openXpRewardModal = function(skill, line, xpArr, num) {
             }
             let challengeLine = $('.' + skill + '-' + line.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge');
             $(challengeLine).addClass('hide-backlog');
+            Object.keys(activeSubTabs).forEach((subTab) => {
+                settings['hideChecked'] && actuallyHideChecked && $('.challenge.' + subTab + '-challenge').filter($(':not(.hide-backlog)')).length === 0 ? $('.marker-' + subTab).addClass('hide-marker') : $('.marker-' + subTab).removeClass('hide-marker');
+            });
             $($(challengeLine).find('input')[0]).prop('checked', true);
             changeChallengeColor();
             if (!allNone) {
@@ -4867,8 +4525,9 @@ let openXpRewardModal = function(skill, line, xpArr, num) {
             }
             setData();
             toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked);
-            $('#myModal30').hide();
+            $('#xpRewardModal').remove();
         } else {
+            modal.generate('xpRewardModal', onMobile);
             if (num === 0) {
                 xpRewardOpen = true;
                 tempXpChoices = [];
@@ -4887,13 +4546,13 @@ let openXpRewardModal = function(skill, line, xpArr, num) {
                 if (skillOpt !== 'None') {
                     $('.xp-reward-data').append(`<span class='noscroll xp-reward-option-container ${skillOpt}-tag' title='${skillOpt.charAt(0).toUpperCase() + skillOpt.slice(1)}' onclick="setXpRewardSkill('${skillOpt}')"><img class="noscroll ${skillOpt}_xp" src="./resources/${skillOpt}_skill.png"></span>`);
                 } else {
-                    $('.xp-reward-data').append(`<span class='noscroll xp-reward-option-container black-outline unset-option' title='${skillOpt.charAt(0).toUpperCase() + skillOpt.slice(1)}' onclick="setXpRewardSkill('${skillOpt}')"><span class='noscroll none-xp-container'><i class="noscroll fas fa-ban" style="transform: scaleX(-1)"></i></span></span>`);
+                    $('.xp-reward-data').append(`<span class='noscroll xp-reward-option-container black-outline unset-option' title='${skillOpt.charAt(0).toUpperCase() + skillOpt.slice(1)}' onclick="setXpRewardSkill('${skillOpt}')"><span class='noscroll none-xp-container'><i class="noscroll fa-solid fa-ban" style="transform: scaleX(-1)"></i></span></span>`);
                 }
                 $('.' + skillOpt + '_xp').on('load', function() {
                     $(this).css({'left': -$(this).width() / 2, 'top': -$(this).height() / 2});
                 });
             });
-            $('#myModal30').show();
+            $('#xpRewardModal').show();
         }
     }
 }
@@ -4932,23 +4591,24 @@ let closeXpRewardModal = function() {
     xpRewardOpen = false;
     tempXpArr = null;
     tempSkillChoice = null;
-    $('#myModal30').hide();
+    $('#xpRewardModal').remove();
 }
 
 // Opens the map intro modal
 let openMapIntroModal = function(justStartingChunk) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('introModal', onMobile);
         mapIntroOpen = true;
         $('.intro-data-2').hide();
         $('#cancel-intro-button').hide();
-        $('#myModal29').show();
+        $('#introModal').show();
         justStartingChunk && nextIntroPage(justStartingChunk);
     }
 }
 
 // Exits the map intro modal
 let closeMapIntroModal = function() {
-    $('#myModal29').hide();
+    $('#introModal').remove();
     mapIntroOpen = false;
     mapIntroOpenSoon = false;
     settings['mapIntro'] = true;
@@ -5059,12 +4719,13 @@ let checkPin = function() {
 // Confirms if the pin is entered correctly in the entry menu, and acts accordingly
 let unlockEntry = function() {
     savedPin = $('.pin.entry').val();
-    $('#unlock-entry').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+    $('#unlock-entry').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
+    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
     firebase.auth().fetchSignInMethodsForEmail('sourcechunk+' + mid + '@yandex.com').then((methods) => {
         if (signInAttempts > 15) {
             setTimeout(function() {
                 $('.pin.entry').addClass('animated shake wrong').select();
-                $('#unlock-entry').prop('disabled', true).html('Unlock');
+                $('#unlock-entry').prop('disabled', true).text('Unlock');
                 signInAttempts++;
                 setTimeout(function() {
                     $('.pin.entry').removeClass('animated shake');
@@ -5082,6 +4743,11 @@ let unlockEntry = function() {
                     $('.dropdown-item-customize-topbar').css('opacity', 0).show();
                     rules['Manually Complete Tasks'] && $('.open-complete-container').css('opacity', 0).show();
                     $('#entry-menu').animate({ 'opacity': 0 });
+                    myRef.child('mapCreationTimes/' + mid).once('value', function(snap) {
+                        if (!snap.val()) {
+                            databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                        }
+                    });
                     setTimeout(function() {
                         $('#entry-menu').css('opacity', 1).hide();
                         $('.pin.entry').val('');
@@ -5091,7 +4757,7 @@ let unlockEntry = function() {
                         $('.open-manual-outer-container').animate({ 'opacity': 1 });
                         $('.dropdown-item-customize-topbar').animate({ 'opacity': 1 });
                         rules['Manually Complete Tasks'] && $('.open-complete-container').animate({ 'opacity': 1 });
-                        $('#unlock-entry').prop('disabled', false).html('Unlock');
+                        $('#unlock-entry').prop('disabled', false).text('Unlock');
                         locked = false;
                         inEntry = false;
                         helpMenuOpenSoon && helpFunc();
@@ -5103,7 +4769,7 @@ let unlockEntry = function() {
                     }, 500);
                 }).catch((error) => {
                     $('.pin.entry').addClass('animated shake wrong').select();
-                    $('#unlock-entry').prop('disabled', true).html('Unlock');
+                    $('#unlock-entry').prop('disabled', true).text('Unlock');
                     console.error('Incorrect map password');
                     signInAttempts++;
                 });
@@ -5130,7 +4796,7 @@ let unlockEntry = function() {
                             userCredential.user.updateProfile({
                                 displayName: mid
                             });
-                            databaseRef.child('mapCreationTimes/' + charSet).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                            databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
                             $('.center').css('margin-top', '15px');
                             $('.lock-opened, .pick, #toggleNeighbors, #toggleRemove, .toggleNeighbors.text, .toggleRemove.text, .import, .pinchange, .toggleNeighbors, .toggleRemove, .roll2toggle, .unpicktoggle, .recenttoggle, .highscoretoggle, .settingstoggle, .friendslist, .blacklist-mobile, .open-sticker-mobile, .taskstoggle').css('opacity', 0).show();
                             roll2On && $('.roll2').css('opacity', 0).show();
@@ -5148,7 +4814,7 @@ let unlockEntry = function() {
                                 $('.open-manual-outer-container').animate({ 'opacity': 1 });
                                 $('.dropdown-item-customize-topbar').animate({ 'opacity': 1 });
                                 rules['Manually Complete Tasks'] && $('.open-complete-container').animate({ 'opacity': 1 });
-                                $('#unlock-entry').prop('disabled', false).html('Unlock');
+                                $('#unlock-entry').prop('disabled', false).text('Unlock');
                                 locked = false;
                                 inEntry = false;
                                 helpMenuOpenSoon && helpFunc();
@@ -5158,7 +4824,7 @@ let unlockEntry = function() {
                             }, 500);
                         }).catch((error) => {
                             $('.pin.entry').addClass('animated shake wrong').select();
-                            $('#unlock-entry').prop('disabled', true).html('Unlock');
+                            $('#unlock-entry').prop('disabled', true).text('Unlock');
                             console.error('Incorrect map password');
                             signInAttempts++;
                         });
@@ -5169,7 +4835,7 @@ let unlockEntry = function() {
                 } else {
                     setTimeout(function() {
                         $('.pin.entry').addClass('animated shake wrong').select();
-                        $('#unlock-entry').prop('disabled', true).html('Unlock');
+                        $('#unlock-entry').prop('disabled', true).text('Unlock');
                         setTimeout(function() {
                             $('.pin.entry').removeClass('animated shake');
                         }, 500);
@@ -5187,7 +4853,7 @@ let proceed = function() {
     setTimeout(function() {
         $('#entry-menu').css('opacity', 1).hide();
         !viewOnly ? $('.lock-closed').animate({ 'opacity': 1 }) : $('.lock-closed').hide();
-        $('#unlock-entry').prop('disabled', false).html('Unlock');
+        $('#unlock-entry').prop('disabled', false).text('Unlock');
         locked = true;
         inEntry = false;
     }, 500);
@@ -5202,7 +4868,7 @@ let nextPage = function(page) {
         $('#page2a').show();
         $('.pin').focus();
     } else if (page === 'create2') {
-        $('#create2').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+        $('#create2').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
         pin = $('.pin.new').val();
         setTimeout(function() {
             $('#page2a').hide();
@@ -5242,7 +4908,7 @@ let prevPage = function(page) {
 
 // Confirms that the map id exists, and that the pin is correct for that map id (if pin is filled in), and then advances to the map if all is correct
 let accessMap = function() {
-    $('#access').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+    $('#access').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
     mid = $('.mid').removeClass('wrong').val().toLowerCase();
     savedPin = $('.pin.old').removeClass('wrong').val();
     databaseRef.child('mapids/' + mid).once('value', function(snap) {
@@ -5261,6 +4927,7 @@ let accessMap = function() {
             });
         }
         if ($('.pin.old').val()) {
+            firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
             firebase.auth().fetchSignInMethodsForEmail('sourcechunk+' + mid + '@yandex.com').then((methods) => {
                 myRef = firebase.database().ref('maps/' + mid);
                 if (!!methods && methods.length > 0) {
@@ -5292,6 +4959,11 @@ let accessMap = function() {
                             setRecentLogin();
                             !doesPluginOutputExist && setData();
                             setupMap();
+                            myRef.child('mapCreationTimes/' + mid).once('value', function(snap) {
+                                if (!snap.val()) {
+                                    databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                                }
+                            });
                         }).catch((error) => {
                             $('.pin-err').css('visibility', 'visible');
                             $('.pin.old').addClass('wrong').select();
@@ -5321,7 +4993,7 @@ let accessMap = function() {
                                     userCredential.user.updateProfile({
                                         displayName: mid
                                     });
-                                    databaseRef.child('mapCreationTimes/' + charSet).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                                    databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
                                     window.history.replaceState(window.location.href.split('?')[0], mid.toUpperCase() + ' - Chunk Picker V2', '?' + mid);
                                     document.title = mid.split('-')[0].toUpperCase() + ' - Chunk Picker V2';
                                     $('#entry-menu').hide();
@@ -5386,7 +5058,7 @@ let accessMap = function() {
 
 // Confirms that the map id exists, and that the pin is correct for that map id (if pin is filled in), then changes the pin, and then finally advances to the map if all is correct
 let changePin = function() {
-    $('#change-pin').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+    $('#change-pin').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
     let mid = $('.mid-old').removeClass('wrong').val().toLowerCase();
     let pinOld = $('.pin.old2.first').removeClass('wrong').val();
     let pinNew = $('.pin.old2.second').val();
@@ -5479,7 +5151,7 @@ let enableTestMode = async function(close, fromConfirm) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
         onMobile && hideMobileMenu();
         if (fromConfirm) {
-            $('#myModal40').hide();
+            $('#exitSandboxWarningModal').remove();
             exitSandboxWarningModalOpen = false;
             if (close) {
                 return;
@@ -5496,11 +5168,13 @@ let enableTestMode = async function(close, fromConfirm) {
             (viewOnly || inEntry || locked) && $('.center').css('margin-top', '0px');
             (viewOnly || inEntry || locked) && $('.pick, .roll2, .unpick').css('opacity', 0).hide();
             (viewOnly || inEntry || locked) && $(`.backlogSources-container`).remove();
+            $('.open-checkoff-container').css('opacity', 0).hide();
             chunkTasksOn && setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.']);
         } else {
             unlockChallenges();
             $('.open-manual-outer-container').css('opacity', 1).show();
             $('.dropdown-item-customize-topbar').css('opacity', 1).show();
+            $('.open-checkoff-container').css('opacity', 1).show();
             rules['Manually Complete Tasks'] && $('.open-complete-container').css('opacity', 1).show();
             $('.center').css('margin-top', '15px');
             $('.pick').css('opacity', 1).show();
@@ -5543,8 +5217,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(0, 0, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(200, 200, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(0, 0, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(0, 165, 165)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 0, 0)");
         $(".btnDiv").removeClass('dark');
         colorBox = "rgba(150, 150, 150, 0.6)";
         colorBoxLight = "rgba(150, 150, 150, 0.4)";
@@ -5571,8 +5243,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(46, 50, 59)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(46, 50, 59)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5599,8 +5269,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5627,8 +5295,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5655,8 +5321,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5683,8 +5347,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5711,8 +5373,6 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(53, 79, 92)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(200, 200, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(53, 79, 92)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(0, 165, 165)");
-        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(53, 79, 92)");
         $(".btnDiv").removeClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5739,12 +5399,36 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(95, 55, 10)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
-        $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(95, 55, 10)");
-        $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
         $('#favicon-link').attr("href", "./resources/favicons/favicon-autumn.png");
+    } else if (theme === 'voyage') {
+        $("body").get(0).style.setProperty("--color1", "rgb(8, 31, 54)");
+        $("body").get(0).style.setProperty("--color2", "rgb(5, 20, 26)");
+        $("body").get(0).style.setProperty("--color3", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--color4", "rgb(22, 70, 110)");
+        $("body").get(0).style.setProperty("--color5", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--color6", "rgb(8, 31, 54)");
+        $("body").get(0).style.setProperty("--color7", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--color8", "rgb(24, 76, 118)");
+        $("body").get(0).style.setProperty("--color9", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--colorText", "rgb(167, 217, 239)");
+        $("body").get(0).style.setProperty("--colorTextAlt", "rgb(135, 201, 232)");
+        $("body").get(0).style.setProperty("--colorLink", "rgb(34, 182, 255)");
+        $("body").get(0).style.setProperty("--colorFlash", "rgba(150, 150, 0, 0.7)");
+        $("body").get(0).style.setProperty("--colorBox", "rgba(19, 59, 80, 0.6)");
+        $("body").get(0).style.setProperty("--colorBoxLight", "rgba(19, 59, 80, 0.4)");
+        $("body").get(0).style.setProperty("--colorBackgroundSidebar", "rgba(8, 31, 54, 0.75)");
+        $("body").get(0).style.setProperty("--colorQuestBorderText", "rgb(167, 217, 239)");
+        $("body").get(0).style.setProperty("--colorQuestCompleteBackground", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $(".btnDiv").addClass('dark');
+        colorBox = "rgba(50, 50, 50, 0.6)";
+        colorBoxLight = "rgba(50, 50, 50, 0.4)";
+        $('#favicon-link').attr("href", "./resources/favicons/favicon-voyage.png");
     }
     drawCanvas();
 }
@@ -5791,6 +5475,12 @@ let toggleChunkTasks = function(value, extra) {
     extra !== 'startup' && !locked && setData();
 }
 
+// Toggles the chunk tasks searchbar
+let toggleTaskSearchbar = function(value, extra) {
+    value ? $('#searchActiveTasks').show() : $('#searchActiveTasks').hide();
+    extra !== 'startup' && !locked && setData();
+}
+
 // Toggles the top buttons
 let toggleTopButtons = function(value, extra) {
     topButtonsOn = value;
@@ -5813,9 +5503,9 @@ let toggleTaskSidebar = function(value, extra) {
 }
 
 // Toggles checked-off task hiding
-let toggleHiddenTasks = function(value) {
+let toggleHiddenTasks = function(value, fromSearch) {
     $('.no-current').remove();
-    value ? $('.hide-backlog').hide() : $('.hide-backlog').show();
+    value ? $('.hide-backlog').hide() : $('.hide-backlog:not(.searchhide)').show();
     Object.keys(activeSubTabs).forEach((section) => {
         if (value) {
             $(`.${section}-challenge:not(.hide-backlog)`).length <= 0 ? $('.marker-' + section).hide() : $('.marker-' + section).show();
@@ -5828,6 +5518,10 @@ let toggleHiddenTasks = function(value) {
             $('.panel-active').append(`<span class="no-current">No current chunk tasks.</span>`);
         }
     }
+    Object.keys(activeSubTabs).forEach((subTab) => {
+        settings['hideChecked'] && actuallyHideChecked && $('.challenge.' + subTab + '-challenge').filter($(':not(.hide-backlog)')).length === 0 ? $('.marker-' + subTab).addClass('hide-marker') : $('.marker-' + subTab).removeClass('hide-marker');
+    });
+    !fromSearch && searchActiveTasksFunc();
 }
 
 // Toggles the visibility of the roll2 button
@@ -5872,8 +5566,8 @@ let toggleInfoPanel = function(pnl) {
             infoPanelVis[pnl] ? $('.panel-' + pnl).addClass('visible') : $('.panel-' + pnl).removeClass('visible');
             infoPanelVis[pnl] ? $('.chunkinfo-sidebar-' + pnl).addClass('active') : $('.chunkinfo-sidebar-' + pnl).removeClass('active');
             $('.divider-title').text($('.chunkinfo-sidebar-' + pnl).text());
-            if (pnl === 'challenges' && infoPanelVis[pnl] && expandChallengeStr === '') {
-                $('.panel-challenges').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`);
+            if (pnl === 'challenges' && infoPanelVis[pnl] && expandChallengeStr === '' && chunkInfoOpen) {
+                $('.panel-challenges').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`);
                 $('.expand').hide();
                 expandChallengeStr = '';
                 calcFutureChallenges();
@@ -5883,7 +5577,7 @@ let toggleInfoPanel = function(pnl) {
                 $('.expand').hide();
             }
             if (pnl === 'quests' && infoPanelVis[pnl]) {
-                $('.help').show();
+                $('.help').html(`${tooltip.generate('questHelpTooltip', '<i class="fa-solid fa-question-circle question-help"></i>', 'questHelpTooltip', onMobile ? 'left' : 'right')}`).show();
             } else {
                 $('.help').hide();
             }
@@ -5901,13 +5595,14 @@ let toggleChallengesPanel = function(pnl) {
     Object.keys(challengePanelVis).forEach((uniqKey) => {
         if (uniqKey === pnl) {
             challengePanelVis[pnl] ? $('.panel-' + pnl).addClass('visible') : $('.panel-' + pnl).removeClass('visible');
-            challengePanelVis[pnl] ? $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fas fa-minus"></i>') : $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fas fa-plus"></i>');
+            challengePanelVis[pnl] ? $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-minus"></i>') : $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-plus"></i>');
         } else {
             $('.panel-' + uniqKey).removeClass('visible');
-            $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fas fa-plus"></i>');
+            $('#challenges' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-plus"></i>');
             challengePanelVis[uniqKey] = false;
         }
     });
+    challengePanelVis['active'] && settings['taskSearchbar'] ? $('#searchActiveTasks').show() : $('#searchActiveTasks').hide();
 }
 
 // Toggles the accordion panels of the rules panel
@@ -5917,7 +5612,7 @@ let toggleRulesPanel = function(pnl) {
         if (uniqKey === pnl) {
             if (onMobile) {
                 rulesPanelVis[pnl] ? $('.panel-' + pnl).addClass('visible') : $('.panel-' + pnl).removeClass('visible');
-                rulesPanelVis[pnl] ? $('#info' + uniqKey + ' > .exp').html('<i class="pic fas fa-minus"></i>') : $('#info' + uniqKey + ' > .exp').html('<i class="pic fas fa-plus"></i>');
+                rulesPanelVis[pnl] ? $('#info' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-minus"></i>') : $('#info' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-plus"></i>');
             } else {
                 $('.rules-names .accordion-sidebar.highlighted').removeClass('highlighted');
                 $('.rules-names #rules' + pnl).addClass('highlighted');
@@ -5925,7 +5620,7 @@ let toggleRulesPanel = function(pnl) {
             }
         } else {
             $('.panel-' + uniqKey).removeClass('visible');
-            $('#info' + uniqKey + ' > .exp').html('<i class="pic fas fa-plus"></i>');
+            $('#info' + uniqKey + ' > .exp').html('<i class="pic fa-solid fa-plus"></i>');
             rulesPanelVis[uniqKey] = false;
         }
     });
@@ -5959,7 +5654,7 @@ let doneLoading = function() {
         $('.modal, .entry-content, .menu8, .menu8 .accordion, .menu8 .panel, .menu9, .menu9 .accordion, .menu9 .panel, .modal-content, .open-rules-container, .help-content, .lock-pin').addClass('mobile');
         $('.center').css({ 'height': '40px', 'width': '90px', 'font-size': '12px' });
         $('.pick, .roll2, .unpick').css({ 'height': '20px', 'width': '90px', 'font-size': '12px' });
-        $('.topbar-item, .gohighscore, .gobugreport, .godiscord, .gopatreon, .godocumentation, .gosearch, .gonotes, .hiddenInfo, .help-button, .gohome, .about-button, .open-manual-outer-container:not(.mobile-item), .open-complete-container').hide().remove();
+        $('.topbar-item, .gohighscore, .gobugreport, .godiscord, .gopatreon, .godocumentation, .gosearch, .gonotes, .hiddenInfo, .help-button, .gohome, .about-button, .open-manual-outer-container:not(.mobile-item), .open-checkoff-container:not(.mobile-item), .open-complete-container').hide().remove();
         $('.menu2, .menu6, .menu7, .menu8, .menu9, .menu10, .menu11, .menu13, .menu14, .settings, .help2').hide();
         $('.hr').css({ 'width': '10vw' });
         $('.block, .block > .title, .block button').css({ 'font-size': '4.5vw' });
@@ -6006,6 +5701,7 @@ let setupMap = async function() {
             $('.center').css('margin-top', '0px');
             $('.center, #toggleIds, .toggleIds.text').css('opacity', 1).show();
             $('.open-manual-outer-container').css('opacity', 0).hide();
+            $('.open-checkoff-container').css('opacity', 0).hide();
             $('.dropdown-item-customize-topbar').css('opacity', 0).hide();
             rules['Manually Complete Tasks'] && $('.open-complete-container').css('opacity', 0).hide();
             $('.pin.entry').focus();
@@ -6019,6 +5715,7 @@ let setupMap = async function() {
             $('.center').css('margin-top', '0px');
             $('.roll2, .unpick').css('opacity', 0).hide();
             $('.open-manual-outer-container').css('opacity', 0).hide();
+            $('.open-checkoff-container').css('opacity', 0).hide();
             $('.dropdown-item-customize-topbar').css('opacity', 0).hide();
             rules['Manually Complete Tasks'] && $('.open-complete-container').css('opacity', 0).hide();
             $('.center, #toggleIds, .toggleIds.text').css('opacity', 1).show();
@@ -6048,6 +5745,10 @@ let openMobileTasks = function() {
         $('.gomobiletasks').toggleClass('fa-tasks').toggleClass('fa-map');
         $('.gomobiletasks').attr('title', $('.gomobiletasks').hasClass('fa-tasks') ? 'Tasks' : 'Map');
         mobileTasksOpen = !$('.gomobiletasks').hasClass('fa-tasks');
+        if (!mobileTasksOpen && removeCanvasDarkness) {
+            removeCanvasDarkness = false;
+            $('#canvas').css('filter', 'brightness(1)');
+        }
     }
 }
 
@@ -6218,7 +5919,7 @@ let updateChunkInfo = function() {
                 }
             });
             !!questsTemp && Object.keys(questsTemp).sort().forEach((name) => {
-                questStr += `<a class='${(questsTemp[name] === 'first' ? 'bold link' : 'link')}' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name)}" target="_blank">` + name + `</a> ${!onMobile ? `<span onclick="getQuestInfo('` + encodeRFC5987ValueChars(name) + `')"><i class="quest-icon fas fa-info-circle"></i></span>` : ''}, `;
+                questStr += `<a class='${(questsTemp[name] === 'first' ? 'bold link' : 'link')}' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name)}" target="_blank">` + name + `</a> ${!onMobile ? `<span onclick="getQuestInfo('` + encodeRFC5987ValueChars(name) + `')"><i class="quest-icon fa-solid fa-info-circle"></i></span>` : ''}, `;
             });
             questStr.length > 0 && (questStr = questStr.substring(0, questStr.length - 2));
 
@@ -6293,6 +5994,7 @@ let updateChunkInfo = function() {
             clueStr.length > 0 && (clueStr = clueStr.substring(0, clueStr.length - 2));
         }
         $('.infoid-content').html((!!chunkInfo['chunks'][id] && !!chunkInfo['chunks'][id]['Nickname']) ? (chunkInfo['chunks'][id]['Nickname'] + ' (' + id + ')') : decodeQueryParam(id));
+        $('.infoid').css({'fontSize': $('.infoid-content').height() > 50 ? 'min(2vw, 20px)' : ''});
         $('.panel-monsters').html(monsterStr || 'None');
         $('.panel-npcs').html(npcStr || 'None');
         $('.panel-spawns').html(spawnStr || 'None');
@@ -6304,6 +6006,7 @@ let updateChunkInfo = function() {
         $('.panel-challenges').html(`<div class="noscroll calculating"><div class='noscroll display-button' onclick='calcFutureChallenges()'>Calculate Tasks</div></div>`);
         $('.expand').hide();
         expandChallengeStr = '';
+        chunkInfoOpen = true;
     }
 }
 
@@ -6491,13 +6194,13 @@ let checkPrimaryMethod = function(skill, valids, baseChunkData, wantMethods) {
 let calcCurrentChallenges2 = function(tempChallengeArr) {
     !tempChallengeArr && (tempChallengeArr = tempChallengeArrSaved);
     listOfTasksPlugin = setupCurrentChallenges(tempChallengeArr);
-    infoPanelVis['challenges'] && updateChunkInfo();
     setData();
 };
 
 // Sets up data for displaying
 let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
     let listOfTasks = [];
+    activeTasks = {};
     !rules['Show Skill Tasks'] && challengeArr.forEach((line) => {
         skillNames.forEach((skill) => {
             if (line.includes(skill + '-challenge')) {
@@ -6509,7 +6212,7 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
     if (tempChallengeArr !== false) {
         oldChallengeArr = tempChallengeArr;
         challengeArr = [];
-        rules['Show Skill Tasks'] && challengeArr.push(`<div class="marker marker-skill noscroll" onclick="expandActive('skill')"><i class="expand-button fas ${activeSubTabs['skill'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Skill Tasks</span></div>`);
+        rules['Show Skill Tasks'] && challengeArr.push(`<div class="marker marker-skill noscroll" onclick="expandActive('skill')"><i class="expand-button fa-solid ${activeSubTabs['skill'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Skill Tasks</span></div>`);
         rules['Show Skill Tasks'] && Object.keys(tempChallengeArr).sort().forEach((skill) => {
             let skillTask = tempChallengeArr[skill];
             let boost = 0;
@@ -6517,13 +6220,16 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
                 skillTask = tempChallengeArr[skill].replaceAll(/\{[0-9]+\}/g, '');
                 boost = tempChallengeArr[skill].match(/\{[0-9]+\}/g)[0].match(/\d+/)[0];
             }
-            if (!!skillTask && (!backlog[skill] || (!backlog[skill].hasOwnProperty(skillTask) && !backlog[skill].hasOwnProperty(skillTask.replaceAll('#', '/')))) && (!completedChallenges[skill] || (!completedChallenges[skill][skillTask] && !completedChallenges[skill][skillTask.replaceAll('#', '/')]))) {
-                if (!!skillTask && !!altChallenges[skill] && altChallenges[skill].hasOwnProperty(chunkInfo['challenges'][skill][skillTask]['Level']) && globalValids.hasOwnProperty(skill) && globalValids[skill].hasOwnProperty(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]) && globalValids[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]] === chunkInfo['challenges'][skill][skillTask]['Level'] && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]))) {
-                    !!altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']] && challengeArr.push(`<div class="challenge skill-challenge noscroll clickable ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}', '${skill}', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${(boost > 0 ? (((chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] + ']')} <span class="inner noscroll">${skill}</b>: ${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[0])}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('|')[1]))}" target="_blank">${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[1].split('|').join(''))}</a>${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[2])}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
-                    !!altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']] && listOfTasks.push({ [altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]: skill, prefix: `[${(boost > 0 ? (((chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] + ']')} ${skill}:` });
-                } else {
-                    !!skillTask && !!chunkInfo['challenges'][skill][skillTask] && challengeArr.push(`<div class="challenge skill-challenge noscroll clickable ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(skillTask)}', '${skill}', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(skillTask)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${(boost > 0 ? (((chunkInfo['challenges'][skill][skillTask]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][skillTask]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][skillTask]['Level'] + ']')} <span class="inner noscroll">${skill}</b>: ${skillTask.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((skillTask.split('|')[1]))}" target="_blank">${skillTask.split('~')[1].split('|').join('')}</a>${skillTask.split('~')[2]}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(skillTask)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
-                    !!skillTask && !!chunkInfo['challenges'][skill][skillTask] && listOfTasks.push({ [skillTask]: skill, prefix: `[${(boost > 0 ? (((chunkInfo['challenges'][skill][skillTask]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][skillTask]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][skillTask]['Level'] + ']')} ${skill}:` });
+            let hasAlts = Object.keys(globalValids[skill]).filter(chal => (globalValids[skill][chal] - (globalValidsBoosts.hasOwnProperty(skill) && globalValidsBoosts[skill].hasOwnProperty(chal) ? globalValidsBoosts[skill][chal] : 0)) === (globalValids[skill][skillTask] - (globalValidsBoosts.hasOwnProperty(skill) && globalValidsBoosts[skill].hasOwnProperty(skillTask) ? globalValidsBoosts[skill][skillTask] : 0)) && chal !== skillTask && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(chal))).length > 0;
+            if (!!skillTask && (!backlog[skill] || (!backlog[skill].hasOwnProperty(skillTask) && !backlog[skill].hasOwnProperty(skillTask.replaceAll('#', '/')))) && (!completedChallenges[skill] || (!completedChallenges[skill][skillTask] && !completedChallenges[skill][skillTask.replaceAll('#', '/')])) && (!altChallenges[skill] || !altChallenges[skill].hasOwnProperty(chunkInfo['challenges'][skill][skillTask]['Level']) || !completedChallenges[skill] || (!completedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]] && !completedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].replaceAll('#', '/')]))) {
+                if (!!skillTask && !!altChallenges[skill] && altChallenges[skill].hasOwnProperty(chunkInfo['challenges'][skill][skillTask]['Level']) && globalValids.hasOwnProperty(skill) && globalValids[skill].hasOwnProperty(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]) && globalValids[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]] === chunkInfo['challenges'][skill][skillTask]['Level'] && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])) && !!altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]) {
+                    challengeArr.push(`<div class="challenge skill-challenge noscroll clickable ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}', '${skill}', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${(boost > 0 ? (((chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] + ']')} <span class="inner noscroll">${skill}</b>: ${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[0])}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('|')[1]))}" target="_blank">${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[1].split('|').join(''))}</a>${decodeQueryParam(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']].split('~')[2])}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']])}', '${skill}', ${hasAlts})"><i class="fa-solid fa-sliders-h noscroll">${hasAlts ? `<i class="fa-solid fa-star burger-star noscroll"></i>` : ''}</i></span></div>`);
+                    listOfTasks.push({ [altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]: skill, prefix: `[${(boost > 0 ? (((chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]['Level'] + ']')} ${skill}:` });
+                    activeTasks[skill] = { [altChallenges[skill][chunkInfo['challenges'][skill][skillTask]['Level']]]: `${chunkInfo['challenges'][skill][skillTask]['Level']}${boost > 0 ? `{${boost}}` : ''}` };
+                } else if (!!skillTask && !!chunkInfo['challenges'][skill][skillTask]) {
+                    challengeArr.push(`<div class="challenge skill-challenge noscroll clickable ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(skillTask)}', '${skill}', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(skillTask)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${(boost > 0 ? (((chunkInfo['challenges'][skill][skillTask]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][skillTask]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][skillTask]['Level'] + ']')} <span class="inner noscroll">${skill}</b>: ${skillTask.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((skillTask.split('|')[1]))}" target="_blank">${skillTask.split('~')[1].split('|').join('')}</a>${skillTask.split('~')[2]}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(skillTask)}', '${skill}', ${hasAlts})"><i class="fa-solid fa-sliders-h noscroll">${hasAlts ? `<i class="fa-solid fa-star burger-star noscroll"></i>` : ''}</i></span></div>`);
+                    listOfTasks.push({ [skillTask]: skill, prefix: `[${(boost > 0 ? (((chunkInfo['challenges'][skill][skillTask]['Level'] - boost) <= 0 ? 1 : (chunkInfo['challenges'][skill][skillTask]['Level'] - boost)) + '] (+' + boost + ')') : chunkInfo['challenges'][skill][skillTask]['Level'] + ']')} ${skill}:` });
+                    activeTasks[skill] = { [skillTask]: `${chunkInfo['challenges'][skill][skillTask]['Level']}${boost > 0 ? `{${boost}}` : ''}` };
                 }
             }
         });
@@ -6534,7 +6240,7 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
         });
     }
     challengeArr = challengeArr.filter(line => !line.includes('Extra-') && !line.includes('BiS-') && !line.includes('Quest-') && !line.includes('marker-extra') && !line.includes('marker-bis') && !line.includes('marker-quest'));
-    !!globalValids['BiS'] && Object.keys(globalValids['BiS']).length > 0 && rules['Show Best in Slot Tasks'] && challengeArr.push(`<div class="marker marker-bis noscroll" onclick="expandActive('bis')"><i class="expand-button fas ${activeSubTabs['bis'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">BiS Tasks</span></div>`);
+    !!globalValids['BiS'] && Object.keys(globalValids['BiS']).length > 0 && rules['Show Best in Slot Tasks'] && challengeArr.push(`<div class="marker marker-bis noscroll" onclick="expandActive('bis')"><i class="expand-button fa-solid ${activeSubTabs['bis'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">BiS Tasks</span></div>`);
     !!globalValids['BiS'] && rules['Show Best in Slot Tasks'] && Object.keys(globalValids['BiS']).forEach((challenge) => {
         !!globalValids['BiS'][challenge] && typeof globalValids['BiS'][challenge] === 'string' && globalValids['BiS'][challenge].split(' BiS ')[0].split('/​').forEach((bit) => {
             if (altChallenges.hasOwnProperty('BiS') && altChallenges['BiS'].hasOwnProperty(bit + ' BiS ' + globalValids['BiS'][challenge].split(' BiS ')[1]) && bestEquipmentAltsGlobal.hasOwnProperty(bit + ' BiS ' + globalValids['BiS'][challenge].split(' BiS ')[1]) && bestEquipmentAltsGlobal[bit + ' BiS ' + globalValids['BiS'][challenge].split(' BiS ')[1]].includes(altChallenges['BiS'][bit + ' BiS ' + globalValids['BiS'][challenge].split(' BiS ')[1]].split('|')[1].charAt(0).toUpperCase() + altChallenges['BiS'][bit + ' BiS ' + globalValids['BiS'][challenge].split(' BiS ')[1]].split('|')[1].slice(1))) {
@@ -6546,51 +6252,76 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
             }
         });
         if ((!backlog['BiS'] || (!backlog['BiS'].hasOwnProperty(challenge) && !backlog['BiS'].hasOwnProperty(challenge.replaceAll('#', '/')))) && (!completedChallenges['BiS'] || (!completedChallenges['BiS'][challenge] && !completedChallenges['BiS'][challenge.replaceAll('#', '/')])) && Object.values(highestOverall).map(function(y) { return y.toLowerCase() }).includes(challenge.split('|')[1].toLowerCase())) {
-            challengeArr.push(`<div class="challenge bis-challenge noscroll clickable ${'BiS-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) && 'hide-backlog'} ${!activeSubTabs['bis'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'BiS', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('BiS', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges']['BiS'][challenge]['Label']}]</b> <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'BiS')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+            let hasAlts = Object.keys(globalValids['BiS']).filter(chal => globalValids['BiS'][chal] === globalValids['BiS'][challenge] && chal !== challenge && (!backlog.hasOwnProperty('BiS') || !backlog['BiS'].hasOwnProperty(chal))).length > 0;
+            challengeArr.push(`<div class="challenge bis-challenge noscroll clickable ${'BiS-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) && 'hide-backlog'} ${!activeSubTabs['bis'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'BiS', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('BiS', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges']['BiS'][challenge]['Label']}]</b> <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'BiS', ${hasAlts})"><i class="fa-solid fa-sliders-h noscroll">${hasAlts ? `<i class="fa-solid fa-star burger-star noscroll"></i>` : ''}</i></span></div>`);
             listOfTasks.push({ [challenge]: 'BiS', prefix: `[${$(`<span>${chunkInfo['challenges']['BiS'][challenge]['Label']}</span>`).text()}]` });
+            if (!activeTasks['BiS']) {
+                activeTasks['BiS'] = {};
+            }
+            activeTasks['BiS'][challenge] = globalValids['BiS'][challenge];
         }
     });
-    !!globalValids['Quest'] && Object.keys(globalValids['Quest']).length > 0 && rules['Show Quest Tasks'] && challengeArr.push(`<div class="marker marker-quest noscroll" onclick="expandActive('quest')"><i class="expand-button fas ${activeSubTabs['quest'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Quest Tasks</span></div>`);
+    !!globalValids['Quest'] && Object.keys(globalValids['Quest']).length > 0 && rules['Show Quest Tasks'] && challengeArr.push(`<div class="marker marker-quest noscroll" onclick="expandActive('quest')"><i class="expand-button fa-solid ${activeSubTabs['quest'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Quest Tasks</span></div>`);
     !!globalValids['Quest'] && rules['Show Quest Tasks'] && Object.keys(globalValids['Quest']).sort(function(a, b) { return a.replaceAll(/ /g, '_').replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/%/g, '').replaceAll(/\(/g, '').replaceAll(/\)/g, '').replaceAll(/'/g, '').replaceAll(/\./g, '').replaceAll(/\:/g, '').replaceAll(/\//g, '').replaceAll('A_', '').replaceAll('The_', '').localeCompare(b.replaceAll(/ /g, '_').replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/%/g, '').replaceAll(/\(/g, '').replaceAll(/\)/g, '').replaceAll(/'/g, '').replaceAll(/\./g, '').replaceAll(/\:/g, '').replaceAll(/\//g, '').replaceAll('A_', '').replaceAll('The_', '')) }).forEach((challenge) => {
         if ((!backlog['Quest'] || (!backlog['Quest'].hasOwnProperty(challenge) && !backlog['Quest'].hasOwnProperty(challenge.replaceAll('#', '/')))) && (!completedChallenges['Quest'] || (!completedChallenges['Quest'][challenge] && !completedChallenges['Quest'][challenge.replaceAll('#', '/')])) && globalValids['Quest'][challenge]) {
             if (chunkInfo['challenges']['Quest'][challenge].hasOwnProperty('QuestPoints')) {
-                challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Quest', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Quest', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: <a href='javascript:openQuestSteps("Quest", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>${challenge.split('~')[2].substring(1)}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Quest')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Quest', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Quest', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: <a href='javascript:openQuestSteps("Quest", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>${challenge.split('~')[2].substring(1)}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Quest')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Quest', prefix: `[Quest]` });
+                if (!activeTasks['Quest']) {
+                    activeTasks['Quest'] = {};
+                }
+                activeTasks['Quest'][challenge] = '';
             } else if (!rules['Show Quest Tasks Complete']) {
-                challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Quest', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Quest', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: Up to <a href='javascript:openQuestSteps("Quest", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>step ${challenge.split('~')[2]}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Quest')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Quest', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Quest', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: Up to <a href='javascript:openQuestSteps("Quest", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>step ${challenge.split('~')[2]}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Quest')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Quest', prefix: `[Quest]` });
+                if (!activeTasks['Quest']) {
+                    activeTasks['Quest'] = {};
+                }
+                activeTasks['Quest'][challenge] = '';
             }
         }
     });
-    !!globalValids['Diary'] && Object.keys(globalValids['Diary']).length > 0 && rules['Show Diary Tasks'] && challengeArr.push(`<div class="marker marker-diary noscroll" onclick="expandActive('diary')"><i class="expand-button fas ${activeSubTabs['diary'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Diary Tasks</span></div>`);
+    !!globalValids['Diary'] && Object.keys(globalValids['Diary']).length > 0 && rules['Show Diary Tasks'] && challengeArr.push(`<div class="marker marker-diary noscroll" onclick="expandActive('diary')"><i class="expand-button fa-solid ${activeSubTabs['diary'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Diary Tasks</span></div>`);
     !!globalValids['Diary'] && rules['Show Diary Tasks'] && Object.keys(globalValids['Diary']).forEach((challenge) => {
         if ((!backlog['Diary'] || (!backlog['Diary'].hasOwnProperty(challenge) && !backlog['Diary'].hasOwnProperty(challenge.replaceAll('#', '/')))) && (!completedChallenges['Diary'] || (!completedChallenges['Diary'][challenge] && !completedChallenges['Diary'][challenge.replaceAll('#', '/')])) && globalValids['Diary'][challenge] && (!rules['Show Diary Tasks Complete'] || chunkInfo['challenges']['Diary'][challenge].hasOwnProperty('ManualShow'))) {
-            challengeArr.push(`<div class="challenge diary-challenge noscroll clickable ${'Diary-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) && 'hide-backlog'} ${!activeSubTabs['diary'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Diary', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Diary', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Diary] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: <a href='javascript:openQuestSteps("Diary", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>${challenge.split('~')[2]}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Diary')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+            challengeArr.push(`<div class="challenge diary-challenge noscroll clickable ${'Diary-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) && 'hide-backlog'} ${!activeSubTabs['diary'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Diary', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Diary', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Diary] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: <a href='javascript:openQuestSteps("Diary", "${encodeForUrl(challenge)}")' class='internal-link noscroll'>${challenge.split('~')[2]}</a></span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Diary')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
             listOfTasks.push({ [challenge]: 'Diary', prefix: `[Diary]` });
+            if (!activeTasks['Diary']) {
+                activeTasks['Diary'] = {};
+            }
+            activeTasks['Diary'][challenge] = '';
         }
     });
     let doneSubMarker = {};
     subCheckboxNames = {};
-    !!globalValids['Extra'] && Object.keys(globalValids['Extra']).length > 0 && challengeArr.push(`<div class="marker marker-extra noscroll" onclick="expandActive('extra')"><i class="expand-button fas ${activeSubTabs['extra'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Other Tasks</span></div>`);
+    !!globalValids['Extra'] && Object.keys(globalValids['Extra']).length > 0 && challengeArr.push(`<div class="marker marker-extra noscroll" onclick="expandActive('extra')"><i class="expand-button fa-solid ${activeSubTabs['extra'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Other Tasks</span></div>`);
     !!globalValids['Extra'] && Object.keys(globalValids['Extra']).sort(function(a, b) { return ((/\d/).test(a) && (/\d/).test(b) && chunkInfo['challenges']['Extra'].hasOwnProperty(a) && chunkInfo['challenges']['Extra'].hasOwnProperty(b) && (chunkInfo['challenges']['Extra'][a]['Label'] + a).split(/\([0-9]/)[0].localeCompare((chunkInfo['challenges']['Extra'][b]['Label'] + b).split(/\([0-9]/)[0]) === 0) ? (chunkInfo['challenges']['Extra'][a]['Label'] + a).match(/\d+/)[0] - (chunkInfo['challenges']['Extra'][b]['Label'] + b).match(/\d+/)[0] : chunkInfo['challenges']['Extra'].hasOwnProperty(a) && chunkInfo['challenges']['Extra'].hasOwnProperty(b) && (chunkInfo['challenges']['Extra'][a]['Label'] + a).split(/\([0-9]/)[0].localeCompare((chunkInfo['challenges']['Extra'][b]['Label'] + b).split(/\([0-9]/)[0]) }).forEach((challenge) => {
         if ((!backlog['Extra'] || (!backlog['Extra'].hasOwnProperty(challenge) && !backlog['Extra'].hasOwnProperty(challenge.replaceAll('#', '/')))) && (!completedChallenges['Extra'] || (!completedChallenges['Extra'][challenge] && !completedChallenges['Extra'][challenge.replaceAll('#', '/')]))) {
             if (!!chunkInfo['challenges']['Extra'][challenge] && chunkInfo['challenges']['Extra'][challenge]['Label'] === 'Kill X') {
-                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges']['Extra'][challenge]['Label']}]</b> <span class="inner noscroll">${challenge.split('~')[0].replaceAll(' X ', ' ' + rules['Kill X Amount'] + ' ')}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges']['Extra'][challenge]['Label']}]</b> <span class="inner noscroll">${challenge.split('~')[0].replaceAll(' X ', ' ' + rules['Kill X Amount'] + ' ')}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Extra', prefix: `[${chunkInfo['challenges']['Extra'][challenge]['Label']}]` });
-            } else if (!!chunkInfo['challenges']['Extra'][challenge] && chunkInfo['challenges']['Extra'][challenge]['Label'] === 'All Droptables') {
-                if (!doneSubMarker[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`]) {
-                    if (!activeSubTabs.hasOwnProperty(`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
-                        activeSubTabs[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
-                    }
-                    if (!subCheckboxNames.hasOwnProperty(`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
-                        subCheckboxNames[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = {};
-                    }
-                    challengeArr.push(`<div class="marker submarker submarker-extra marker-AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')}', true)"><i class="expand-button fas ${activeSubTabs['AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0]} Droptable <span class="checkmark-all-btn ${(!testMode && (viewOnly || inEntry || locked)) ? "checkmark-all-btn-disabled" : ''}" title="Check-off all subtasks" onclick="toggleSubCheckbox(event, 'AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}>✔</span></span></div>`);
-                    doneSubMarker[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+                if (!activeTasks['Extra']) {
+                    activeTasks['Extra'] = {};
                 }
-                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()}-challenge ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')) && !activeSubTabs['AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                activeTasks['Extra'][challenge] = chunkInfo['challenges']['Extra'][challenge]['Label'];
+            } else if (!!chunkInfo['challenges']['Extra'][challenge] && chunkInfo['challenges']['Extra'][challenge]['Label'] === 'All Droptables') {
+                if (!doneSubMarker[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`]) {
+                    if (!activeSubTabs.hasOwnProperty(`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                        activeSubTabs[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+                    }
+                    if (!subCheckboxNames.hasOwnProperty(`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                        subCheckboxNames[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = {};
+                    }
+                    challengeArr.push(`<div class="marker submarker submarker-extra marker-AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')}', true)"><i class="expand-button fa-solid ${activeSubTabs['AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '')} Droptable <span class="checkmark-all-btn ${(!testMode && (viewOnly || inEntry || locked)) ? "checkmark-all-btn-disabled" : ''}" title="Check-off all subtasks" onclick="toggleSubCheckbox(event, 'AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}>✔</span></span></div>`);
+                    doneSubMarker[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+                }
+                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()}-challenge ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')) && !activeSubTabs['AllDroptables-' + chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Extra', prefix: `${(!!chunkInfo['challenges']['Extra'][challenge] ? ('[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']') : '')}` });
-                subCheckboxNames[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`][challenge] = true;
+                if (!activeTasks['Extra']) {
+                    activeTasks['Extra'] = {};
+                }
+                activeTasks['Extra'][challenge] = chunkInfo['challenges']['Extra'][challenge]['Label'];
+                subCheckboxNames[`AllDroptables-${chunkInfo['challenges']['Extra'][challenge]['Monsters'][0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`][challenge] = true;
             } else if (!!chunkInfo['challenges']['Extra'][challenge] && chunkInfo['challenges']['Extra'][challenge]['Label'] === 'All Shops') {
                 if (!doneSubMarker[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`]) {
                     if (!activeSubTabs.hasOwnProperty(`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
@@ -6599,15 +6330,27 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
                     if (!subCheckboxNames.hasOwnProperty(`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
                         subCheckboxNames[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = {};
                     }
-                    challengeArr.push(`<div class="marker submarker submarker-extra marker-AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}', true)"><i class="expand-button fas ${activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${challenge.split(':')[0]} Stock <span class="checkmark-all-btn ${(!testMode && (viewOnly || inEntry || locked)) ? "checkmark-all-btn-disabled" : ''}" title="Check-off all subtasks" onclick="toggleSubCheckbox(event, 'AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}>✔</span></span></div>`);
+                    challengeArr.push(`<div class="marker submarker submarker-extra marker-AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}', true)"><i class="expand-button fa-solid ${activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${challenge.split(':')[0]} Stock <span class="checkmark-all-btn ${(!testMode && (viewOnly || inEntry || locked)) ? "checkmark-all-btn-disabled" : ''}" title="Check-off all subtasks" onclick="toggleSubCheckbox(event, 'AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}>✔</span></span></div>`);
                     doneSubMarker[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
                 }
-                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllShops-${challenge.split(':')[0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll(/,/g, '')) && !activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllShops-${challenge.split(':')[0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll(/,/g, '')) && !activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Extra', prefix: `${(!!chunkInfo['challenges']['Extra'][challenge] ? ('[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']') : '')}` });
+                if (!activeTasks['Extra']) {
+                    activeTasks['Extra'] = {};
+                }
+                activeTasks['Extra'][challenge] = chunkInfo['challenges']['Extra'][challenge]['Label'];
                 subCheckboxNames[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`][challenge] = true;
             } else {
-                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}" onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', 'Extra', 'current')"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('Extra', '${encodeRFC5987ValueChars(challenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${(!!chunkInfo['challenges']['Extra'][challenge] ? ('<b class="noscroll">[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']</b> ') : '')} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(challenge)}', 'Extra')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 listOfTasks.push({ [challenge]: 'Extra', prefix: `${(!!chunkInfo['challenges']['Extra'][challenge] ? ('[' + chunkInfo['challenges']['Extra'][challenge]['Label'] + ']') : '')}` });
+                if (!activeTasks['Extra']) {
+                    activeTasks['Extra'] = {};
+                }
+                if (chunkInfo['challenges']['Extra'][challenge]['Label'] === 'Every Drop') {
+                    activeTasks['Extra'][challenge.split('|')[1]] = chunkInfo['challenges']['Extra'][challenge]['Label'];
+                } else {
+                    activeTasks['Extra'][challenge] = chunkInfo['challenges']['Extra'][challenge]['Label'];
+                }
             }
         }
     });
@@ -6619,32 +6362,30 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
     Object.keys(completedChallenges).forEach((skill) => {
         if (skill === 'Extra') {
             Object.keys(completedChallenges[skill]).forEach((name) => {
-                completedArr.push(`<div class="challenge noscroll ${'Extra-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-undo-alt noscroll"></i></span></div>`);
+                completedArr.push(`<div class="challenge noscroll ${'Extra-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-undo-alt noscroll"></i></span></div>`);
             });
         } else if (skill === 'Quest') {
             Object.keys(completedChallenges[skill]).forEach((name) => {
-                completedArr.push(`<div class="challenge noscroll ${'Quest-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Quest] <a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${(!name.includes('Complete the quest') ? 'Up to step ' : ' ') + name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-undo-alt noscroll"></i></span></div>`);
+                completedArr.push(`<div class="challenge noscroll ${'Quest-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Quest] <a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${(!name.includes('Complete the quest') ? 'Up to step ' : ' ') + name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-undo-alt noscroll"></i></span></div>`);
             });
         } else if (skill === 'Diary') {
             Object.keys(completedChallenges[skill]).forEach((name) => {
-                completedArr.push(`<div class="challenge noscroll ${'Diary-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Diary]</b> <b class="noscroll"><a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-undo-alt noscroll"></i></span></div>`);
+                completedArr.push(`<div class="challenge noscroll ${'Diary-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Diary]</b> <b class="noscroll"><a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-undo-alt noscroll"></i></span></div>`);
             });
         } else if (skill === 'BiS') {
             Object.keys(completedChallenges[skill]).forEach((name) => {
-                completedArr.push(`<div class="challenge noscroll ${'BiS-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}"><b class='noscroll'>[BiS]</b> ${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-undo-alt noscroll"></i></span></div>`);
+                completedArr.push(`<div class="challenge noscroll ${'BiS-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}"><b class='noscroll'>[BiS]</b> ${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-undo-alt noscroll"></i></span></div>`);
             });
         } else {
             !!chunkInfo['challenges'][skill] && Object.keys(completedChallenges[skill]).forEach((name) => {
-                !!chunkInfo['challenges'][skill][name] && completedArr.push(`<div class="challenge noscroll ${skill + '-challenge'}"> <b class="noscroll">[${chunkInfo['challenges'][skill][name]['Level']}] ${skill}</b>: ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-undo-alt noscroll"></i></span></div>`);
+                !!chunkInfo['challenges'][skill][name] && completedArr.push(`<div class="challenge noscroll ${skill + '-challenge'}"> <b class="noscroll">[${chunkInfo['challenges'][skill][name]['Level']}] ${skill}</b>: ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="arrow noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="uncompleteChallenge('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-undo-alt noscroll"></i></span></div>`);
             });
         }
     });
     if (completedArr.length < 1) {
         completedArr.push('No tasks currently completed.');
     }
-    if (noDisplay) {
-        oldSavedChallengeArr = challengeArr;
-    } else {
+    if (!noDisplay) {
         setCurrentChallenges(backlogArr, completedArr, false, noClear);
         changeChallengeColor();
     }
@@ -6652,6 +6393,120 @@ let setupCurrentChallenges = function(tempChallengeArr, noDisplay, noClear) {
         e.stopPropagation();
     });
     return listOfTasks;
+}
+
+// Sets up data for displaying from saved challenges (pre-calculation)
+let setupCurrentChallengesFromSaved = function() {
+    if (!activeTasks) {
+        return;
+    }
+    challengeArr = [];
+    Object.keys(activeTasks).filter((skill) => skillNames.includes(skill)).length > 0 && challengeArr.push(`<div class="marker marker-skill noscroll" onclick="expandActive('skill')"><i class="expand-button fa-solid ${activeSubTabs['skill'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Skill Tasks</span></div>`);
+    Object.keys(activeTasks).filter((skill) => skillNames.includes(skill)).sort().forEach((skill) => {
+        let skillTask = Object.keys(activeTasks[skill])[0];
+        let level;
+        let boost;
+        if (activeTasks[skill][skillTask].match(/\{[0-9]+\}/g)) {
+            level = activeTasks[skill][skillTask].split('{')[0];
+            boost = activeTasks[skill][skillTask].match(/\{[0-9]+\}/g)[0].match(/\d+/)[0];
+        } else {
+            level = activeTasks[skill][skillTask];
+            boost = 0;
+        }
+        challengeArr.push(`<div class="challenge skill-challenge noscroll clickable ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) ? "hide-backlog" : ''} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][skillTask]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${(boost > 0 ? (((level - boost) <= 0 ? 1 : (level - boost)) + '] (+' + boost + ')') : level + ']')} <span class="inner noscroll">${skill}</b>: ${decodeQueryParam(skillTask.split('~')[0])}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(skillTask.split('|')[1])}" target="_blank">${decodeQueryParam(skillTask.split('~')[1].split('|').join(''))}</a>${decodeQueryParam(skillTask.split('~')[2])}</span></span></label></div>`);
+    });
+    challengeArr = challengeArr.filter(line => !line.includes('Extra-') && !line.includes('BiS-') && !line.includes('Quest-') && !line.includes('marker-extra') && !line.includes('marker-bis') && !line.includes('marker-quest'));
+    !!activeTasks['BiS'] && Object.keys(activeTasks['BiS']).length > 0 && challengeArr.push(`<div class="marker marker-bis noscroll" onclick="expandActive('bis')"><i class="expand-button fa-solid ${activeSubTabs['bis'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">BiS Tasks</span></div>`);
+    !!activeTasks['BiS'] && Object.keys(activeTasks['BiS']).forEach((challenge) => {
+        challengeArr.push(`<div class="challenge bis-challenge noscroll clickable ${'BiS-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) && 'hide-backlog'} ${!activeSubTabs['bis'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['BiS'] && !!checkedChallenges['BiS'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${activeTasks['BiS'][challenge]}]</b> <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span></div>`);
+    });
+    !!activeTasks['Quest'] && Object.keys(activeTasks['Quest']).length > 0 && challengeArr.push(`<div class="marker marker-quest noscroll" onclick="expandActive('quest')"><i class="expand-button fa-solid ${activeSubTabs['quest'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Quest Tasks</span></div>`);
+    !!activeTasks['Quest'] && Object.keys(activeTasks['Quest']).sort(function(a, b) { return a.replaceAll(/ /g, '_').replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/%/g, '').replaceAll(/\(/g, '').replaceAll(/\)/g, '').replaceAll(/'/g, '').replaceAll(/\./g, '').replaceAll(/\:/g, '').replaceAll(/\//g, '').replaceAll('A_', '').replaceAll('The_', '').localeCompare(b.replaceAll(/ /g, '_').replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/%/g, '').replaceAll(/\(/g, '').replaceAll(/\)/g, '').replaceAll(/'/g, '').replaceAll(/\./g, '').replaceAll(/\:/g, '').replaceAll(/\//g, '').replaceAll('A_', '').replaceAll('The_', '')) }).forEach((challenge) => {
+        if (!!chunkInfo['challenges']['Quest'][challenge] && chunkInfo['challenges']['Quest'][challenge].hasOwnProperty('QuestPoints')) {
+            challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: ${challenge.split('~')[2].substring(1)}</span></span></label></span></div>`);
+        } else {
+            challengeArr.push(`<div class="challenge quest-challenge noscroll clickable ${'Quest-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) && 'hide-backlog'} ${!activeSubTabs['quest'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Quest'] && !!checkedChallenges['Quest'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Quest] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: Up to step ${challenge.split('~')[2]}</span></span></label></span></div>`);
+        }
+    });
+    !!activeTasks['Diary'] && Object.keys(activeTasks['Diary']).length > 0  && challengeArr.push(`<div class="marker marker-diary noscroll" onclick="expandActive('diary')"><i class="expand-button fa-solid ${activeSubTabs['diary'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Diary Tasks</span></div>`);
+    !!activeTasks['Diary'] && Object.keys(activeTasks['Diary']).forEach((challenge) => {
+        challengeArr.push(`<div class="challenge diary-challenge noscroll clickable ${'Diary-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) && 'hide-backlog'} ${!activeSubTabs['diary'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Diary'] && !!checkedChallenges['Diary'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[Diary] <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a></b>: ${challenge.split('~')[2]}</span></span></label></span></div>`);
+    });
+    let doneSubMarker = {};
+    subCheckboxNames = {};
+    !!activeTasks['Extra'] && Object.keys(activeTasks['Extra']).length > 0 && challengeArr.push(`<div class="marker marker-extra noscroll" onclick="expandActive('extra')"><i class="expand-button fa-solid ${activeSubTabs['extra'] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">Other Tasks</span></div>`);
+    !!activeTasks['Extra'] && Object.keys(activeTasks['Extra']).sort(function(a, b) { return (activeTasks['Extra'][a] + a).split(/\([0-9]/)[0].localeCompare((activeTasks['Extra'][b] + b).split(/\([0-9]/)[0]) }).forEach((challenge) => {
+        if (activeTasks['Extra'][challenge] === 'Kill X') {
+            challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${activeTasks['Extra'][challenge]}]</b> <span class="inner noscroll">${challenge.split('~')[0].replaceAll(' X ', ' ' + (rules['Kill X Amount'] || 'X') + ' ')}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span></div>`);
+        } else if (activeTasks['Extra'][challenge] === 'All Droptables') {
+            if (!doneSubMarker[`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`]) {
+                if (!activeSubTabs.hasOwnProperty(`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                    activeSubTabs[`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+                }
+                if (!subCheckboxNames.hasOwnProperty(`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                    subCheckboxNames[`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = {};
+                }
+                challengeArr.push(`<div class="marker submarker submarker-extra marker-AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')}', true)"><i class="expand-button fa-solid ${activeSubTabs['AllDroptables-' + challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '')} Droptable</span></div>`);
+                doneSubMarker[`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+            }
+            challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase()}-challenge ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllDroptables-' + challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')) && !activeSubTabs['AllDroptables-' + challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${'<b class="noscroll">[' + activeTasks['Extra'][challenge] + ']</b> '} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span></div>`);
+            subCheckboxNames[`AllDroptables-${challenge.split(': ')[0].replaceAll('[+]', '').replaceAll('-mix', '').replaceAll('-npc', '').replaceAll('-object', '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`][challenge] = true;
+        } else if (activeTasks['Extra'][challenge] === 'All Shops') {
+            if (!doneSubMarker[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`]) {
+                if (!activeSubTabs.hasOwnProperty(`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                    activeSubTabs[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+                }
+                if (!subCheckboxNames.hasOwnProperty(`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`)) {
+                    subCheckboxNames[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = {};
+                }
+                challengeArr.push(`<div class="marker submarker submarker-extra marker-AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')} ${!activeSubTabs['extra'] ? 'stay-hidden-sub' : ''} noscroll" onclick="expandActive('AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}', true)"><i class="expand-button fa-solid ${activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'fa-caret-down' : 'fa-caret-right'} noscroll"></i><span class="noscroll">${challenge.split(':')[0]} Stock</span></div>`);
+                doneSubMarker[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`] = true;
+            }
+            challengeArr.push(`<div class="challenge extra-challenge noscroll clickable doubletab AllShops-${challenge.split(':')[0].replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${activeSubTabs.hasOwnProperty('AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll(/,/g, '')) && !activeSubTabs['AllShops-' + challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')] ? 'stay-hidden-sub' : ''} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${'<b class="noscroll">[' + activeTasks['Extra'][challenge] + ']</b> '} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span></div>`);
+            subCheckboxNames[`AllShops-${challenge.split(':')[0].replaceAll(/'/g, '').replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase().replaceAll('(', '').replaceAll(')', '').replaceAll("'", '').replaceAll('!', '').replaceAll(/,/g, '')}`][challenge] = true;
+        } else if (activeTasks['Extra'][challenge] === 'Every Drop') {
+            challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${'<b class="noscroll">[' + activeTasks['Extra'][challenge] + ']</b> '} ?: <span class="inner noscroll"><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge)}" target="_blank">${challenge}</a></span></span></label></span></div>`);
+        } else {
+            challengeArr.push(`<div class="challenge extra-challenge noscroll clickable ${'Extra-' + challenge.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'} ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) && 'hide-backlog'} ${!activeSubTabs['extra'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll checkbox--disabled"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges['Extra'] && !!checkedChallenges['Extra'][challenge]) ? "checked" : ''} class='noscroll' disabled><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${'<b class="noscroll">[' + activeTasks['Extra'][challenge] + ']</b> '} <span class="inner noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(challenge.split('~')[1].split('|').join(''))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}</span></span></label></span></div>`);
+        }
+    });
+    if (challengeArr.length < 1) {
+        challengeArr = [];
+    }
+    let backlogArr = setupBacklogArr(true);
+    let completedArr = [];
+    Object.keys(completedChallenges).forEach((skill) => {
+        if (skill === 'Extra') {
+            Object.keys(completedChallenges[skill]).forEach((name) => {
+                completedArr.push(`<div class="challenge noscroll ${'Extra-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]}</div>`);
+            });
+        } else if (skill === 'Quest') {
+            Object.keys(completedChallenges[skill]).forEach((name) => {
+                completedArr.push(`<div class="challenge noscroll ${'Quest-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Quest] <a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${(!name.includes('Complete the quest') ? 'Up to step ' : ' ') + name.split('~')[2]}</div>`);
+            });
+        } else if (skill === 'Diary') {
+            Object.keys(completedChallenges[skill]).forEach((name) => {
+                completedArr.push(`<div class="challenge noscroll ${'Diary-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Diary]</b> <b class="noscroll"><a class="noscroll link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2]}</div>`);
+            });
+        } else if (skill === 'BiS') {
+            Object.keys(completedChallenges[skill]).forEach((name) => {
+                completedArr.push(`<div class="challenge noscroll ${'BiS-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}"><b class='noscroll'>[BiS]</b> ${name.split('~')[0]}<a class='noscroll link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]}</div>`);
+            });
+        } else {
+            Object.keys(completedChallenges[skill]).forEach((name) => {
+                completedArr.push(`<div class="challenge noscroll ${skill + '-challenge'}"> <b class="noscroll">[${!!chunkInfo['challenges'][skill] && !!chunkInfo['challenges'][skill][name] ? chunkInfo['challenges'][skill][name]['Level'] : '?'}] ${skill}</b>: ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]}</div>`);
+            });
+        }
+    });
+    if (completedArr.length < 1) {
+        completedArr.push('No tasks currently completed.');
+    }
+    setCurrentChallenges(backlogArr, completedArr, false, false, true);
+    changeChallengeColor();
+    $(`.panel-active .link, .panel-active .internal-link, .panel-active input, .panel-active .checkbox__control, .checkbox__input`).click(function(e) {
+        e.stopPropagation();
+    });
+    return;
 }
 
 // Toggles the subtabs for the active tasks tab
@@ -6677,7 +6532,7 @@ let toggleSubCheckbox = function(event, subTab) {
     toggleSubCheckboxTime = Date.now();
     $('.challenge.' + subTab + '-challenge input').prop('checked', true);
     !!subCheckboxNames[subTab] && Object.keys(subCheckboxNames[subTab]).forEach((challenge) => {
-        delete checkedChallenges['Extra'][challenge];
+        checkedChallenges['Extra'] && delete checkedChallenges['Extra'][challenge];
         checkOffChallenge('Extra', encodeRFC5987ValueChars(challenge));
     });
 }
@@ -6695,7 +6550,7 @@ let calcFutureChallenges = function() {
         expandChallengeStr = '';
         return;
     }
-    $('.panel-challenges').html(`<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>`);
+    $('.panel-challenges').html(`<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>`);
     $('.expand').hide();
     expandChallengeStr = '';
     chunks[infoLockedId] = true;
@@ -6727,10 +6582,11 @@ let calcFutureChallenges = function() {
     }
     tempSections = combineJSONs(tempSections, manualSections);
     myWorker2.terminate();
-    myWorker2 = new Worker("./worker.js?v=6.5.20");
+    myWorker2 = new Worker("./worker.js?v=6.9.8");
     myWorker2.onmessage = workerOnMessage;
-    myWorker2.postMessage(['future', chunks, rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill, userTasks, manualPrimary]);
-    workerOut++;
+    myWorker2.postMessage(['future', chunks, rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill, userTasks, manualPrimary, updateLevel]);
+    workersOut['future'] = infoLockedId;
+    workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
 }
 
 // Finds the future challenge in each skill given a possible new chunk 2
@@ -6854,7 +6710,7 @@ let calcFutureChallenges2 = function(valids, baseChunkDataLocal) {
                                 }
                             });
                             if (tempValid) {
-                                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${(chunkInfo['challenges'][skill][challenge].hasOwnProperty('QuestPoints') ? ' complete quest' : challenge.split('~')[2])} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${skill}', 'future')"><i class="challenge-icon fas fa-info-circle noscroll"></i></span></span>, `;
+                                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${(chunkInfo['challenges'][skill][challenge].hasOwnProperty('QuestPoints') ? ' complete quest' : challenge.split('~')[2])} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${skill}', 'future')"><i class="challenge-icon fa-solid fa-info-circle noscroll"></i></span></span>, `;
                             }
                         } else {
                             let tempTempValid;
@@ -6864,7 +6720,7 @@ let calcFutureChallenges2 = function(valids, baseChunkDataLocal) {
                                 tempTempValid = true;
                             }
                             if (tempTempValid) {
-                                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${(chunkInfo['challenges'][skill][challenge].hasOwnProperty('QuestPoints') ? ' complete quest' : challenge.split('~')[2])} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${skill}', 'future')"><i class="challenge-icon fas fa-info-circle noscroll"></i></span></span>, `;
+                                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${(chunkInfo['challenges'][skill][challenge].hasOwnProperty('QuestPoints') ? ' complete quest' : challenge.split('~')[2])} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${skill}', 'future')"><i class="challenge-icon fa-solid fa-info-circle noscroll"></i></span></span>, `;
                             }
                         }
                     }
@@ -6912,159 +6768,12 @@ let calcFutureChallenges2 = function(valids, baseChunkDataLocal) {
         !highestChallenge[skill] || (chunkInfo['challenges'][skill][highestChallenge[skill]]['Level'] <= 1 && !chunkInfo['challenges'][skill][highestChallenge[skill]]['Primary']) && (highestChallenge[skill] = undefined);
         if (!!highestChallenge[skill] && skill !== 'Quest' && skill !== 'Nonskill') {
             if (skill !== 'Quest' && skill !== 'Diary' && skill !== 'BiS' && skill !== 'Extra' && rules["Show Skill Tasks"]) {
-                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${highestChallenge[skill].split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((highestChallenge[skill].split('|')[1]))}" target="_blank">${highestChallenge[skill].split('~')[1].split('|').join('')}</a>${highestChallenge[skill].split('~')[2]} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(highestChallenge[skill])}', '${skill}', 'future')"><i class="challenge-icon fas fa-info-circle noscroll"></i></span></span>, `;
+                challengeStr += `<span class="challenge ${skill + '-challenge'} noscroll">${highestChallenge[skill].split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((highestChallenge[skill].split('|')[1]))}" target="_blank">${highestChallenge[skill].split('~')[1].split('|').join('')}</a>${highestChallenge[skill].split('~')[2]} <span class='noscroll' onclick="showDetails('${encodeRFC5987ValueChars(highestChallenge[skill])}', '${skill}', 'future')"><i class="challenge-icon fa-solid fa-info-circle noscroll"></i></span></span>, `;
             }
         }
     });
     challengeStr.length > 0 && (challengeStr = challengeStr.substring(0, challengeStr.length - 2));
     return challengeStr;
-}
-
-let getQuestChunks = function(quest, removeUnlockedChunks = false, includePrerequisites = false) {
-    quest = quest.replace('#', '/');
-    const chunksString = chunkInfo['quests'][quest];
-    const questChunks = chunksString.split(', ');
-    let chunks = {};
-    questChunks.forEach(c => {
-        const chunkInt = parseInt(c) || parseInt(c.substring(0, c.length - 2));
-        if (chunkInt) {
-            if (!removeUnlockedChunks || !tempChunks['unlocked'][chunkInt])
-                !chunks[chunkInt] && (chunks[chunkInt] = true);
-        }
-        else {
-            Object.entries(chunkInfo['chunks']).forEach(([dungeonId, info]) => {
-                // let dungeonEntranceCount = 0;
-                info.Name === c && !!info['Connect'] && Object.keys(info['Connect']).forEach(chunkId => {
-                    const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(chunkId)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(chunkId)]['Nickname'];
-                    if (aboveground && (!removeUnlockedChunks || !tempChunks['unlocked'][chunkInt]) && checkIfValidAbovegroundConnection(info.Name, chunkId) && !chunks[chunkId]) {
-                        chunks[chunkId] = true;
-                    }
-                    // dungeonEntranceCount++;
-                });
-                // if (dungeonEntranceCount > 1) {
-                //     console.log('Multiple dungeon entrances found', quest, dungeonId, info);
-                // }
-            })
-        } 
-    });
-
-    getAdditionalQuestChunks(quest).forEach(chunk => {
-        chunks[chunk] = true;
-    });
-
-    if (includePrerequisites) {
-        const prereqs = getQuestPrerequisites(quest);
-        for (let prereq of prereqs) {
-            const prereqChunks = getQuestChunks(prereq, removeUnlockedChunks, true);
-            Object.entries(prereqChunks).forEach(([key, value]) => {
-                !chunks[key] && (chunks[key] = value)
-            });
-        }
-    }
-    return chunks;
-}
-
-let checkRollableQuest = function(quest) {
-    calcRollableQuest(decodeObject(quest), null, true);
-}
-
-let calcRollableQuest = function(quest, rolledQuest, logOnly) {
-    quest = quest.replace('#', '/');
-    if (!getQuestPrerequisites(quest).every(q => q === rolledQuest || questProgress[q] === 'Complete the quest')) {
-        return;
-    }
-    let chunks = getQuestChunks(quest);
-    let i = 0;
-    while (i < Object.keys(chunks).length) {
-        !!chunkInfo['chunks'][Object.keys(chunks)[i]] && !!chunkInfo['chunks'][Object.keys(chunks)[i]]['Connect'] && Object.keys(chunkInfo['chunks'][Object.keys(chunks)[i]]['Connect']).forEach((id) => {
-            if (!!chunkInfo['chunks'][parseInt(id)]['Name'] && possibleAreas[chunkInfo['chunks'][parseInt(id)]['Name']]) {
-                chunks[chunkInfo['chunks'][parseInt(id)]['Name']] = true;
-            }
-        });
-        i++;
-    }
-    let manualSectionsModified = {};
-    !!manualSections && Object.keys(manualSections).forEach((chunk) => {
-        if (!!tempChunks['unlocked'] && tempChunks['unlocked'].hasOwnProperty(chunk)) {
-            manualSectionsModified[chunk] = manualSections[chunk];
-        }
-    });
-    tempUnlockedSections = JSON.parse(JSON.stringify(manualSectionsModified));
-    tempUnlockedSections = combineJSONs(tempUnlockedSections, findConnectedSections((Object.keys(chunks).length > 0 ? chunks : {...tempChunks['unlocked'], ...manualAreas}) || {}, tempUnlockedSections));
-    let tempSections = {};
-    if (!tempUnlockedSections.hasOwnProperty(infoLockedId) && chunkInfo['sections'].hasOwnProperty(infoLockedId) && Object.keys(chunkInfo['sections'][infoLockedId]).filter((section) => section !== "0").length > 0) {
-        Object.keys(chunkInfo['sections'][infoLockedId]).forEach((sec) => {
-            if (!tempSections[infoLockedId]) {
-                tempSections[infoLockedId] = {};
-            }
-            tempSections[infoLockedId][sec] = true;
-        });
-    }
-    tempSections = combineJSONs(tempSections, manualSections);
-
-
-    const allChunks = {
-        ...chunks,
-        ...tempChunks['unlocked']
-    }
-    const data = [`rollable quest${logOnly ? " (log only)" : ""}: ${quest}`, allChunks, rules, chunkInfo, skillNames, processingSkill, maybePrimary, combatSkills, monstersPlus, objectsPlus, chunksPlus, itemsPlus, mixPlus, npcsPlus, tasksPlus, tools, elementalRunes, manualTasks, completedChallenges, backlog, "1/" + rules['Rare Drop Amount'], universalPrimary, elementalStaves, rangedItems, boneItems, highestCurrent, dropTables, possibleAreas, randomLoot, magicTools, bossLogs, bossMonsters, minigameShops, manualEquipment, checkedChallenges, backloggedSources, altChallenges, manualMonsters, slayerLocked, passiveSkill, f2pSkills, assignedXpRewards, mid === diary2Tier, manualAreas, "1/" + rules['Secondary Primary Amount'], constructionLocked, mid === manualAreasOnly, tempSections, settings['optOutSections'], maxSkill];
-    if (Object.keys(rollableQuestWorkers).length >= 5) {
-        queuedRollableQuests.push([quest, data]);
-    } else {
-        const rollableQuestWorker = new Worker("./worker.js?v=6.3.3");
-        rollableQuestWorker.onmessage = workerOnMessage
-        rollableQuestWorker.postMessage(data);
-        rollableQuestWorkers[quest] = rollableQuestWorker;
-    }
-}
-
-let calcRollableSlayerTaskChunks = function() {
-    if (!slayerLocked || !slayerTasks || !slayerTasks.hasOwnProperty(slayerLocked['monster'])) {
-        return;
-    }
-
-    // Get list of monster variants for Slayer Task
-    const monsterVariants = Object.keys(chunkInfo['codeItems']['slayerTasks'][slayerLocked['monster']]);
-    const possibleChunks = [];
-
-    for (const [chunkId, info] of Object.entries(chunkInfo['chunks'])) {
-        if (tempChunks['unlocked'][chunkId]) {
-            continue;
-        }
-
-        //Gather monsters in chunk (checking sections if present)
-        const monstersInChunk = [];
-        const connectedChunks = [];
-        if (info['Sections']) {
-            Object.values(info['Sections']).forEach((section) => {
-                !!section['Monster'] && monstersInChunk.push(...Object.keys(section['Monster']).filter(m => !monstersInChunk.some(mc => mc === m)));
-                !!section['Connect'] && connectedChunks.push(...Object.keys(section['Connect']).filter(c => !connectedChunks.some(cc => cc === c)));
-            });
-        } else {
-            !!info['Monster'] && monstersInChunk.push(...Object.keys(info['Monster']));
-            !!info['Connect'] && connectedChunks.push(...Object.keys(info['Connect']));
-        }
-
-        //Check if chunk has any slayer monster variants
-        if (monstersInChunk.some((chunkMonster) => monsterVariants.includes(chunkMonster))) {
-            if (parseInt(chunkId)) {
-                //add if aboveground chunk
-                !!info['Nickname'] && possibleChunks.push(chunkId);
-            } else {
-                //check if each connected chunk is aboveground
-                for (const connectedChunkId of connectedChunks) {
-                    !tempChunks['unlocked'][connectedChunkId]
-                    && !!parseInt(connectedChunkId)
-                    && !!chunkInfo['chunks'][connectedChunkId]['Nickname']
-                    && possibleChunks.push(connectedChunkId);
-                }
-            }
-        }            
-    }
-
-    tempChunks['selected'] = [...new Set(possibleChunks)].sort().reduce((obj, chunkId, i) => ({ ...obj, [chunkId]: i+1 }), {});
-    tempSelectedChunks = Object.keys(tempChunks['selected']);
-    drawCanvas();
 }
 
 // Opens the expanded future challenges window
@@ -7391,11 +7100,11 @@ let setCalculating = function(panelClass, useOld) {
             $(panelClass).css({ 'min-height': $(panelClass).height() - 5 + 'px'}).html(`<div class="noscroll calculating outer-loading-bar"><span class='loading-bar-text'>Loading Tasks</span><span class='inner-loading-bar'></span></div>`);
             $(panelClass + ' > i').css('line-height', $(panelClass).height() + 'px');
         } else {
-            $(panelClass).css({ 'min-height': $(panelClass).height() - 5 + 'px'}).html('<div class="noscroll calculating"><i class="noscroll fas fa-spinner fa-spin"></i></div>');
+            $(panelClass).css({ 'min-height': $(panelClass).height() - 5 + 'px'}).html('<div class="noscroll calculating"><i class="noscroll fa-solid fa-spinner fa-spin"></i></div>');
             $(panelClass + ' > i').css('line-height', $(panelClass).height() + 'px');
         }
     } else if ($(panelClass).height() > 0) {
-        $(panelClass).css({ 'min-height': $(panelClass).height() - 5 + 'px', 'font-size': 'max(min(10.4vw, 18px), ' + $(panelClass).height() / 5 + 'px)' }).addClass('calculating').html('<i class="fas fa-spinner fa-spin"></i>');
+        $(panelClass).css({ 'min-height': $(panelClass).height() - 5 + 'px', 'font-size': 'max(min(10.4vw, 18px), ' + $(panelClass).height() / 5 + 'px)' }).addClass('calculating').html('<i class="fa-solid fa-spinner fa-spin"></i>');
         $(panelClass + ' > i').css('line-height', $(panelClass).height() + 'px');
     }
 }
@@ -7403,12 +7112,13 @@ let setCalculating = function(panelClass, useOld) {
 // Opens the manual areas modal
 let openManualAreas = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('manualAreasModal', onMobile);
         manualAreasModalOpen = true;
         $('#searchManualAreas').val('');
         filterByUnlockedManualAreas = false;
         $('.changeManualAreasFilterBy').prop('checked', false);
         searchManualAreas();
-        $('#myModal31').show();
+        $('#manualAreasModal').show();
         modalOutsideTime = Date.now();
         $('#searchManualAreas').focus();
     }
@@ -7452,10 +7162,11 @@ let setManualArea = function(area, value) {
 // Opens the chunk sections modal
 let openChunkSections = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('chunkSectionsModal', onMobile);
         chunkSectionsModalOpen = true;
         $('#searchChunkSections').val('');
         searchChunkSections();
-        $('#myModal42').show();
+        $('#chunkSectionsModal').show();
         modalOutsideTime = Date.now();
         $('#searchChunkSections').focus();
         document.getElementById('chunk-sections-data').scrollTop = 0;
@@ -7474,7 +7185,7 @@ let searchChunkSections = function() {
     preloadImages(chunkImageUrls);
     !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => chunkInfo['sections'].hasOwnProperty(chunkId) && Object.keys(chunkInfo['sections'][chunkId]).filter(section => section !== "0").length > 0 && (chunkId.toLowerCase().includes(searchTemp.toLowerCase()) || (chunkInfo['chunks'][chunkId].hasOwnProperty('Nickname') && chunkInfo['chunks'][chunkId]['Nickname'].toLowerCase().includes(searchTemp.toLowerCase())))).sort((a, b) => parseInt(a) - parseInt(b)).forEach((chunkId) => {
         let coords = convertToXY(chunkId);
-        $('#chunk-sections-data').append(`<div class='outer-chunk-section noscroll' onclick='openChunkSectionPicker("${chunkId}")' title='${chunkInfo['chunks'][chunkId]['Nickname']}'><img src='${'./resources/chunk_images/row-' + (coords.y + 1) + '-column-' + (coords.x + 1) + '.png'}' /><span class='chunk-section-text noscroll'>${chunkId}</span></div>`);
+        $('#chunk-sections-data').append(`<div class='outer-chunk-section noscroll' onclick='openChunkSectionPicker("${chunkId}")' title="${chunkInfo['chunks'][chunkId]['Nickname']}"><img src='${'./resources/chunk_images/row-' + (coords.y + 1) + '-column-' + (coords.x + 1) + '.png'}' /><span class='chunk-section-text noscroll'>${chunkId}</span></div>`);
     });
     if ($('#chunk-sections-data').children().length === 0) {
         $('#chunk-sections-data').append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No results found (0)</span></span></div>`);
@@ -7515,6 +7226,7 @@ let resetSectionVars = async function(chunkId) {
     hoveredNumSection = '-1';
     sectionImgs = [];
     selectedSections = {};
+    doneInitDraw = false;
     !!chunkInfo['sections'][chunkId] && Object.keys(chunkInfo['sections'][chunkId]).forEach((section) => {
         let imgSection = new Image();
         imgSection.crossOrigin = 'anonymous';
@@ -7529,44 +7241,64 @@ let resetSectionVars = async function(chunkId) {
     sectionImgMain.src = sectionMainUrl;
     canvasSection = document.getElementById('chunk-section-picker-canvas');
     contextSection = canvasSection.getContext('2d');
-    sectionImgMain.onload = function() {
-        redrawSectionCanvas();
+    $('.chunk-section-canvas-spinner').show();
+    contextSection.clearRect(0, 0, canvasSection.width, canvasSection.height);
+    sectionImgMain.onload = async function() {
+        document.body.offsetHeight;
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if ('requestIdleCallback' in window) {
+            requestIdleCallback(() => {
+                redrawSectionCanvas();
+            });
+        } else {
+            setTimeout(() => {
+                redrawSectionCanvas();
+            }, 0);
+        }
     }
 }
 
 // Opens the chunk section picker modal
 let openChunkSectionPicker = async function(chunkId, calculateAfter) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('chunkSectionPickerModal', onMobile);
         await resetSectionVars(chunkId);
         chunkSectionPickerModalOpen = true;
         chunkSectionCalculateAfter = calculateAfter;
-        $(`.chunk-section-picker-chunk-id`).text(chunkId);
+        $(`.chunk-section-picker-chunk-id`).text(`Chunk ${chunkId}`);
         $('#chunk-section-picker-selectall-btn').prop("checked", false).prop('disabled', !(testMode || !(viewOnly || inEntry || locked)));
         $('#save-chunk-section-picker-button').text(!(testMode || !(viewOnly || inEntry || locked)) ? 'Close' : 'Save');
         $(`.chunk-section-picker-btns`).empty();
         !!chunkInfo['sections'][chunkId] && Object.keys(chunkInfo['sections'][chunkId]).forEach((sec) => {
-            if (!(testMode || !(viewOnly || inEntry || locked))) {
-                $(`.chunk-section-picker-btns`).append(`<span id='section-btn-${sec}' class='section-btn locked'>Section ${sec}</span>`);
-            } else {
-                $(`.chunk-section-picker-btns`).append(`<span id='section-btn-${sec}' class='section-btn' onmouseover="hoverSectionCanvas('${sec}')" onmouseout="hoverSectionCanvas('-1')" onclick="selectSectionCanvas('${sec}')">Section ${sec}</span>`);
-            }
+            $(`.chunk-section-picker-btns`).append(`<div id='section-btn-${sec}' class='section-btn${!(testMode || !(viewOnly || inEntry || locked)) ? ' locked' : ''}' onmouseover="hoverSectionCanvas('${sec}')" onmouseout="hoverSectionCanvas('-1')">
+                <div class='section-btn-inner'><span>Section ${sec}: </span>
+                <span><select id="section-dropdown-${sec}" ${!(testMode || !(viewOnly || inEntry || locked)) ? ' disabled' : ''} onchange="selectSectionCanvas('${sec}')">
+                    <option value='auto'>Automatic</option>
+                    <option value='enable'>Can Access</option>
+                    <option value='disable'>Disable Access</option>
+                </select></span></div>
+            </div>`);
             if (selectedSections[sec]) {
                 $(`#section-btn-${sec}`).addClass('green-section-btn').removeClass('red-section-btn');
+                $(`#section-dropdown-${sec}`).val('enable');
             } else if (selectedSections[sec] === false) {
                 $(`#section-btn-${sec}`).addClass('red-section-btn').removeClass('green-section-btn');
+                $(`#section-dropdown-${sec}`).val('disable');
             } else {
                 $(`#section-btn-${sec}`).removeClass('red-section-btn').removeClass('green-section-btn');
+                $(`#section-dropdown-${sec}`).val('auto');
             }
         });
         $('#chunk-section-picker-selectall-btn').prop('checked', Object.keys(selectedSections).filter(num => selectedSections[num]).length === Object.keys(sectionUrls).length);
-        redrawSectionCanvas();
-        $('#myModal43').show();
+        $('.section-help').html(`${tooltip.generate('sectionHelpTooltip', '<i class="fa-solid fa-question-circle question-help"></i>', 'sectionHelpTooltip', onMobile ? 'bottom' : 'right', '350px')}`);
+        $('#chunkSectionPickerModal').show();
         modalOutsideTime = Date.now();
     }
 }
 
-// Redraws the section canvas
-let redrawSectionCanvas = function() {
+
+// Calculates what each pixel should be based on the hovered section
+let calculateSectionPixels = function(inputNum) {
     let blackPixelArr = [];
     for (let j = 0; j < 192; j++) {
         blackPixelArr[j] = [];
@@ -7589,11 +7321,14 @@ let redrawSectionCanvas = function() {
             contextSection.drawImage(sectionImgs[section], 0, 0);
         }
     });
-    if (hoveredNumSection !== '-1') {
-        for (let j = 0; j < 192; j++) {
-            for (let k = 0; k < 192; k++) {
-                if (contextSection.getImageData(j, k, 1, 1).data[0] > 0) {
-                    blackPixelArr[j][k] = .5;
+    if (inputNum !== -1) {
+        let touched = false;
+        let imageData = contextSection.getImageData(0, 0, 192, 192).data;
+        for (let y = 0; y < 192; y++) {
+            for (let x = 0; x < 192; x++) {
+                let index = (y * 192 + x) * 4;
+                if (imageData[index] > 0) {
+                    blackPixelArr[x][y] = 0.5;
                 }
             }
         }
@@ -7601,12 +7336,14 @@ let redrawSectionCanvas = function() {
         contextSection.fillRect(0, 0, 192, 192);
         let imgSection = new Image();
         imgSection.crossOrigin = 'anonymous';
-        imgSection.src = sectionUrls[hoveredNumSection];
+        imgSection.src = sectionUrls[inputNum];
         contextSection.drawImage(imgSection, 0, 0);
-        for (let j = 0; j < 192; j++) {
-            for (let k = 0; k < 192; k++) {
-                if (contextSection.getImageData(j, k, 1, 1).data[0] > 0) {
-                    blackPixelArr[j][k] = 0;
+        imageData = contextSection.getImageData(0, 0, 192, 192).data;
+        for (let y = 0; y < 192; y++) {
+            for (let x = 0; x < 192; x++) {
+                let index = (y * 192 + x) * 4;
+                if (imageData[index] > 0) {
+                    blackPixelArr[x][y] = 0;
                 }
             }
         }
@@ -7617,6 +7354,7 @@ let redrawSectionCanvas = function() {
                         for (let kk = -1; kk <= 1; kk++) {
                             if (j + jj >= 0 && k + kk >= 0 && j + jj < 192 && k + kk < 192 && blackPixelArr[j + jj][k + kk] > 0) {
                                 highlightPixelArr[j][k] = 1;
+                                touched = true;
                             }
                         }
                     }
@@ -7629,12 +7367,36 @@ let redrawSectionCanvas = function() {
                 }
             }
         }
+        if (!touched) {
+            resetSectionVars(sectionChunkId);
+            return [];
+        }
     } else {
-        for (let j = 0; j < 192; j++) {
-            for (let k = 0; k < 192; k++) {
-                if (contextSection.getImageData(j, k, 1, 1).data[0] > 0) {
-                    blackPixelArr[j][k] = 0;
+        let imageData = contextSection.getImageData(0, 0, 192, 192).data;
+        for (let y = 0; y < 192; y++) {
+            for (let x = 0; x < 192; x++) {
+                let index = (y * 192 + x) * 4;
+                if (imageData[index] > 0) {
+                    blackPixelArr[x][y] = 0;
                 }
+            }
+        }
+    }
+    return [blackPixelArr, highlightPixelArr];
+}
+
+// Redraws the section canvas
+let redrawSectionCanvas = function() {
+    if (!doneInitDraw) {
+        globalBlackPixelArr = {};
+        globalHighlightPixelArr = {};
+        doneInitDraw = true;
+    }
+    if (Object.keys(globalBlackPixelArr).length === 0 || Object.keys(globalHighlightPixelArr).length === 0) {
+        $('.chunk-section-canvas-spinner').show();
+        for (let i = -1; i <= Object.keys(sectionUrls).length; i++) {
+            if (i !== 0 && (!globalBlackPixelArr.hasOwnProperty(i) || !globalHighlightPixelArr.hasOwnProperty(i))) {
+                [globalBlackPixelArr[i], globalHighlightPixelArr[i]] = calculateSectionPixels(i);
             }
         }
     }
@@ -7642,51 +7404,66 @@ let redrawSectionCanvas = function() {
     contextSection.drawImage(sectionImgMain, 0, 0);
     for (let j = 0; j < 192; j++) {
         for (let k = 0; k < 192; k++) {
-            contextSection.fillStyle = "rgba(0, 0, 0, 1)";
-            contextSection.globalAlpha = blackPixelArr[j][k];
-            contextSection.fillRect(j, k, 1, 1);
-            if (highlightPixelArr[j][k] > 0) {
+            if (globalBlackPixelArr[hoveredNumSection][j][k] > 0) {
+                contextSection.fillStyle = "rgba(0, 0, 0, 1)";
+                contextSection.globalAlpha = globalBlackPixelArr[hoveredNumSection][j][k];
+                contextSection.fillRect(j, k, 1, 1);
+            }
+            if (globalHighlightPixelArr[hoveredNumSection][j][k] > 0) {
                 contextSection.fillStyle = "rgba(255, 255, 0, 1)";
-                contextSection.globalAlpha = highlightPixelArr[j][k];
+                contextSection.globalAlpha = globalHighlightPixelArr[hoveredNumSection][j][k];
                 contextSection.fillRect(j, k, 1, 1);
             }
         }
     }
+    $('.chunk-section-canvas-spinner').hide();
 }
 
 // On-hover section canvas
 let hoverSectionCanvas = function(section) {
+    if (!doneInitDraw) return;
     hoveredNumSection = section;
     redrawSectionCanvas();
 }
 
 // On-select section canvas
 let selectSectionCanvas = function(section) {
-    if (selectedSections[section]) {
-        selectedSections[section] = false;
-        $(`#section-btn-${section}`).addClass('red-section-btn').removeClass('green-section-btn');
-    } else if (selectedSections[section] === false) {
-        delete selectedSections[section];
-        $(`#section-btn-${section}`).removeClass('red-section-btn').removeClass('green-section-btn');
-    } else {
+    if (!(testMode || !(viewOnly || inEntry || locked))) {
+        return;
+    }
+    let selectVal = $(`#section-dropdown-${section}`).val();
+    if (selectVal === 'enable') {
         selectedSections[section] = true;
         $(`#section-btn-${section}`).addClass('green-section-btn').removeClass('red-section-btn');
+    } else if (selectVal === 'disable') {
+        selectedSections[section] = false;
+        $(`#section-btn-${section}`).addClass('red-section-btn').removeClass('green-section-btn');
+    } else if (selectVal === 'auto') {
+        delete selectedSections[section];
+        $(`#section-btn-${section}`).removeClass('red-section-btn').removeClass('green-section-btn');
     }
     $('#chunk-section-picker-selectall-btn').prop('checked', Object.keys(selectedSections).filter(num => selectedSections[num]).length === Object.keys(sectionUrls).length);
+    doneInitDraw = false;
     redrawSectionCanvas();
 }
 
 // Selects all chunk sections
 let selectAllChunkSections = function() {
+    if (!(testMode || !(viewOnly || inEntry || locked))) {
+        return;
+    }
     !!chunkInfo['sections'][sectionChunkId] && Object.keys(chunkInfo['sections'][sectionChunkId]).forEach((section) => {
         if ($('#chunk-section-picker-selectall-btn').prop('checked')) {
             selectedSections[section] = true;
             $(`#section-btn-${section}`).addClass('green-section-btn').removeClass('red-section-btn');
+            $(`#section-dropdown-${section}`).val('enable');
         } else {
             delete selectedSections[section];
             $(`#section-btn-${section}`).removeClass('red-section-btn').removeClass('green-section-btn');
+            $(`#section-dropdown-${section}`).val('auto');
         }
     });
+    doneInitDraw = false;
     redrawSectionCanvas();
 }
 
@@ -7713,10 +7490,11 @@ let selectTopbarChoice = function(index) {
 
 // Opens the customize topbar modal
 let openCustomizeTopbar = function() {
+    modal.generate('customizeTopbarModal', onMobile);
     $('#cutomize-topbar-data-inner').empty();
     customizeTopbarModalOpen = true;
-    $('#myModal46').show();
-    for (let i = 0; i < 7; i++) {
+    $('#customizeTopbarModal').show();
+    for (let i = 0; i < 8; i++) {
         let tempSelect;
         if (!topbarChoices.includes(topbarSelection[i])) {
             tempSelect = `<select id="topbar-select-slot-${i}" disabled><option 'selected' value="${topbarSelection[i]}">${topbarSelection[i]}</option></select>`;
@@ -7749,89 +7527,20 @@ let searchPlayerMaps = function() {
         let formattedData = {};
         data.split('\n').forEach((row, i) => {
             if (i !== 0) {
-                formattedData[row.split(',')[0].toLowerCase()] = { 'mapcode': row.split(',')[1], 'isInClan': row.split(',')[2].trim() === 'TRUE' };
+                formattedData[row.split(',')[0].toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')] = { 'mapcode': row.split(',')[1], 'isInClan': row.split(',')[2].trim() === 'TRUE' };
             }
         });
-        if (formattedData.hasOwnProperty($('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' '))) {
+        if (formattedData.hasOwnProperty($('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' '))) {
             $('#searchPlayerMaps').removeClass('wrong');
-            window.location.assign(window.location.href.split('?')[0] + '?' + formattedData[$('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ')].mapcode);
-        } else if (contentCreators.hasOwnProperty($('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' '))) {
+            window.location.assign(window.location.href.split('?')[0] + '?' + formattedData[$('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')].mapcode);
+        } else if (contentCreators.hasOwnProperty($('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' '))) {
             $('#searchPlayerMaps').removeClass('wrong');
-            window.location.assign(window.location.href.split('?')[0] + '?' + contentCreators[$('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ')]);
+            window.location.assign(window.location.href.split('?')[0] + '?' + contentCreators[$('#searchPlayerMaps').val().toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')]);
         } else {
             $('#searchPlayerMaps').addClass('wrong');
             $('#searchPlayerMapsButton').attr('disabled', true);
         }
     });
-}
-
-// Opens the add random event loot modal
-let openRandomAdd = function() {
-    manualOuterModalOpen = false;
-    $('#myModal20').hide();
-    randomModalOpen = true;
-    $('#random-data').html('<div><div class="random-list" onclick="openRandomList()">Show Added Items</div><div class="random-cancel" onclick="addRandomLoot(true)">Cancel</div><div class="random-proceed disabled" onclick="addRandomLoot()">Add item</div></div>');
-    $('#random-dropdown').empty().append(`<option value='${'Select an item'}'>${'Select an item'}</option>`);
-    randomLootChoices.forEach((loot) => {
-        $('#random-dropdown').append(`<option value="${loot}">${loot}</option>`);
-    });
-    $('#myModal6').show();
-}
-
-// Opens the list of random items added modal
-let openRandomList = function() {
-    randomListModalOpen = true;
-    $('#randomlist-data').empty();
-    Object.keys(randomLoot).sort().forEach((loot) => {
-        $('#randomlist-data').append(`<div class='randomlist-item ${loot.replaceAll("'", "").replaceAll(" ", "_").replaceAll(/\(/g, '').replaceAll(/\)/g, '') + '-loot'} noscroll'>${loot}<span class='noscroll' onclick="removeRandomLoot('${loot}')"><i class="fas fa-times noscroll"></i></span></div>`);
-    });
-    if ($('#randomlist-data').children().length === 0) {
-        $('#randomlist-data').append(`<div class="noscroll results"><span class="noscroll">No items</span></div>`);
-    }
-    $('#myModal8').show();
-    modalOutsideTime = Date.now();
-}
-
-// Removes passed item from added random loot
-let removeRandomLoot = function(item) {
-    if (randomLoot.hasOwnProperty(item)) {
-        delete randomLoot[item];
-        $('#randomlist-data').children('.' + item.replaceAll("'", "").replaceAll(" ", "_").replaceAll(/\(/g, '').replaceAll(/\)/g, '') + '-loot').remove();
-        if ($('#randomlist-data').children().length === 0) {
-            $('#randomlist-data').append(`<div class="noscroll results"><span class="noscroll">No items</span></div>`);
-        }
-        calcCurrentChallengesCanvas(true);
-        setData();
-    }
-}
-
-// Triggers onchange of random selection to validate submit button
-let randomChange = function() {
-    let val = $('#random-dropdown').val();
-    if (val !== 'Select an item') {
-        $('.random-proceed').removeClass('disabled');
-    } else {
-        $('.random-proceed').addClass('disabled');
-    }
-}
-
-// Submits picked random loot if one is chosen, then closes modal either way
-let addRandomLoot = function(close) {
-    if (close) {
-        $('#myModal6').hide();
-        randomModalOpen = false;
-    } else {
-        let loot = $('#random-dropdown').val();
-        if (loot !== 'Select an item') {
-            if (loot !== '') {
-                randomLoot[loot] = true;
-                calcCurrentChallengesCanvas(true);
-                setData();
-            }
-            $('#myModal6').hide();
-            randomModalOpen = false;
-        }
-    }
 }
 
 // Shuffles the inputted array
@@ -7849,6 +7558,7 @@ let shuffle = function(array) {
 // Opens the quest steps modal
 let openQuestSteps = function(skill, challenge) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('questStepsModal', onMobile);
         onMobile && hideMobileMenu();
         challenge = decodeQueryParam(challenge);
         let tier = null;
@@ -7868,17 +7578,17 @@ let openQuestSteps = function(skill, challenge) {
                     if (savedLastLine.length > 0 && line.split('|~')[0] !== savedLastLine.split('|~')[0]) {
                         $('.quest-steps-data').append('<hr class="quest-steps-hr" />');
                     }
-                    $('.quest-steps-data').append(`<div class='noscroll step${diaryProgress.hasOwnProperty(challenge.split('|')[1]) && diaryProgress[challenge.split('|')[1]]['allTasks'].includes(line) ? ' highlighted' : ''}${line.split('|')[1].split('#')[1] === tier ? ' diary-start' : ''}'><span class='noscroll step-step'>${skill === 'Diary' ? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                    $('.quest-steps-data').append(`<div class='noscroll step${diaryProgress.hasOwnProperty(challenge.split('|')[1]) && diaryProgress[challenge.split('|')[1]]['allTasks'].includes(line) ? ' highlighted' : ''}${line.split('|')[1].split('#')[1] === tier ? ' diary-start' : ''}'><span class='noscroll step-step'>${skill === 'Diary' ? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                     savedLastLine = line;
                 });
             } else {
                 if (questProgress[challenge.split('|')[1]] === 'Complete the quest') {
-                    Object.keys(chunkInfo['challenges'][skill]).filter(line => chunkInfo['challenges'][skill][line]['BaseQuest'] === quest.replace('#', '/') && chunkInfo['challenges'][skill][line].hasOwnProperty('Description')).forEach((line) => {
-                        $('.quest-steps-data').append(`<div class='noscroll step highlighted'><span class='noscroll step-step'>${skill === 'Diary'? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                    Object.keys(chunkInfo['challenges'][skill]).filter(line => chunkInfo['challenges'][skill][line]['BaseQuest'] === quest && chunkInfo['challenges'][skill][line].hasOwnProperty('Description')).forEach((line) => {
+                        $('.quest-steps-data').append(`<div class='noscroll step highlighted'><span class='noscroll step-step'>${skill === 'Diary'? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                     });
                 } else {
-                    Object.keys(chunkInfo['challenges'][skill]).filter(line => chunkInfo['challenges'][skill][line]['BaseQuest'] === quest.replace('#', '/') && chunkInfo['challenges'][skill][line].hasOwnProperty('Description')).forEach((line) => {
-                        $('.quest-steps-data').append(`<div class='noscroll step${questProgress.hasOwnProperty(challenge.split('|')[1]) && questProgress[challenge.split('|')[1]].includes(line) ? ' highlighted' : ''}'><span class='noscroll step-step'>${skill === 'Diary'? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                    Object.keys(chunkInfo['challenges'][skill]).filter(line => chunkInfo['challenges'][skill][line]['BaseQuest'] === quest && chunkInfo['challenges'][skill][line].hasOwnProperty('Description')).forEach((line) => {
+                        $('.quest-steps-data').append(`<div class='noscroll step${questProgress.hasOwnProperty(challenge.split('|')[1]) && questProgress[challenge.split('|')[1]].includes(line) ? ' highlighted' : ''}'><span class='noscroll step-step'>${skill === 'Diary'? line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]]) : line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                     });
                 }
             }
@@ -7888,20 +7598,14 @@ let openQuestSteps = function(skill, challenge) {
                     if (savedLastLine.length > 0 && line.split('|~')[0] !== savedLastLine.split('|~')[0]) {
                         $('.quest-steps-data').append('<hr class="quest-steps-hr" />');
                     }
-                    $('.quest-steps-data').append(`<div class='noscroll step${line === challenge ? ' highlighted' : ''}'><span class='noscroll step-step diary-size'>${line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]])}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                    $('.quest-steps-data').append(`<div class='noscroll step${line === challenge ? ' highlighted' : ''}'><span class='noscroll step-step diary-size'>${line.split('|~')[1].replaceAll('Task ', diaryTierAbr[line.split('~')[1].split('|').join('').split('#')[1]])}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                     savedLastLine = line;
                 });
             } else {
                 Object.keys(chunkInfo['challenges'][skill]).filter(line => chunkInfo['challenges'][skill][line]['BaseQuest'] === quest && chunkInfo['challenges'][skill][line].hasOwnProperty('Description')).forEach((line) => {
-                    $('.quest-steps-data').append(`<div class='noscroll step${line === challenge ? ' highlighted' : ''}'><span class='noscroll step-step'>${line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                    $('.quest-steps-data').append(`<div class='noscroll step${line === challenge ? ' highlighted' : ''}'><span class='noscroll step-step'>${line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                 });
             }
-        }
-
-        if (skill === 'Quest') {
-            $('.quest-steps-data').append('</br></br>');
-            $('.quest-steps-data').append(`<button class="view-quest-chunks-btn" onclick='viewQuestChunks("${encodeObject(quest)}")'>View Chunks</button>`);
-            $('.quest-steps-data').append(`<button class="check-quest-rollable-btn" onclick='checkRollableQuest("${encodeObject(quest)}")'>Check if Rollable</button>`);
         }
 
         if (quest === 'Combat Achievements') {
@@ -7909,7 +7613,7 @@ let openQuestSteps = function(skill, challenge) {
         } else {
             $('.quest-steps-data').removeClass('combat-achievements');
         }
-        $('#myModal25').show();
+        $('#questStepsModal').show();
         modalOutsideTime = Date.now();
         if (tier !== null) {
             !!$('.quest-steps-data .diary-start')[0] && $('.quest-steps-data .diary-start')[0].scrollIntoView({
@@ -7927,17 +7631,18 @@ let openQuestSteps = function(skill, challenge) {
 
 // Opens the friends list modal
 let openFriendsList = function() {
+    modal.generate('friendsListModal', onMobile);
     onMobile && hideMobileMenu();
     friendsListModalOpen = true;
     $('.friends-list-data').empty();
     $('.friends-list-data').append(`<div class='addEntry noscroll' onclick='openFriendsListAdd()'>Add Map Entry</div>`);
     Object.keys(friends).sort((a, b) => { return friends[a].toLowerCase().localeCompare(friends[b].toLowerCase()) }).forEach((friendMid) => {
-        $('.friends-list-data').append(`<div class='noscroll friend-item'><a class='noscroll link' href='https://source-chunk.github.io/chunk-picker-v2/?${friendMid.toLowerCase()}' target='_blank'>${friends[friendMid]} (${friendMid})</a><i class="friend-item-x fas fa-times noscrollhard" onclick="removeFriend('${friendMid}', '${friends[friendMid]}')"></i></div>`);
+        $('.friends-list-data').append(`<div class='noscroll friend-item'><a class='noscroll link' href='https://source-chunk.github.io/chunk-picker-v2/?${friendMid.toLowerCase()}-view' target='_blank'>${DOMPurify.sanitize(friends[friendMid], { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })} (${friendMid})</a><i class="friend-item-x fa-solid fa-times noscrollhard" onclick="removeFriend('${friendMid}', '${friends[friendMid]}')"></i></div>`);
     });
     Object.keys(friendsAlt).sort((a, b) => { return friendsAlt[a].toLowerCase().localeCompare(friendsAlt[b].toLowerCase()) }).forEach((friendMid) => {
-        $('.friends-list-data').append(`<div class='noscroll friend-item'><a class='noscroll link' href='https://source-chunk.github.io/chunk-picker-rs3/?${friendMid.toLowerCase()}' target='_blank'>${friendsAlt[friendMid]} (${friendMid})</a><i class="friend-item-x fas fa-times noscrollhard" onclick="removeFriend('${friendMid}', '${friendsAlt[friendMid]}')"></i></div>`);
+        $('.friends-list-data').append(`<div class='noscroll friend-item'><a class='noscroll link' href='https://source-chunk.github.io/chunk-picker-rs3/?${friendMid.toLowerCase()}-view' target='_blank'>${DOMPurify.sanitize(friendsAlt[friendMid], { ALLOWED_TAGS: [], ALLOWED_ATTR: [] })} (${friendMid})</a><i class="friend-item-x fa-solid fa-times noscrollhard" onclick="removeFriend('${friendMid}', '${friendsAlt[friendMid]}')"></i></div>`);
     });
-    $('#myModal26').show();
+    $('#friendsListModal').show();
     modalOutsideTime = Date.now();
     document.getElementById('friends-list-data').scrollTop = 0;
     settingsOpen && settingsMenu();
@@ -7945,14 +7650,42 @@ let openFriendsList = function() {
 
 // Opens the friends add modal
 let openFriendsListAdd = function() {
+    modal.generate('addFriendMapModal', onMobile);
     friendsAddModalOpen = true;
     $('#submit-friend-button').prop('disabled', true);
     $('.mid-friend').val('');
     $('.name-friend').val('');
     $(".altsite-friend-checkbox").prop("checked", false);
-    $('#myModal27').show();
+    $('#addFriendMapModal').show();
     modalOutsideTime = Date.now();
     $('.mid-friend').focus();
+
+    $('.mid-friend').on('input', function(e) {
+        if ((!(/^[a-zA-Z]+$/).test(e.target.value) && e.target.value !== '') || e.target.value.length > 4) {
+            $(this).val(prevValueMidFriend);
+        } else {
+            $(this).val(e.target.value.toUpperCase());
+            prevValueMidFriend = e.target.value;
+            if (e.target.value.length === 3 || e.target.value.length === 4) {
+                midFriendGood = true;
+                checkIfGoodFriend();
+            } else {
+                midFriendGood = false;
+                $('#submit-friend-button').prop('disabled', true);
+            }
+        }
+    });
+
+    $('.name-friend').on('input', function(e) {
+        prevValueMidFriend = e.target.value;
+        if (e.target.value.length > 0) {
+            nameFriendGood = true;
+            checkIfGoodFriend();
+        } else {
+            nameFriendGood = false;
+            $('#submit-friend-button').prop('disabled', true);
+        }
+    });
 }
 
 let removeFriend = function(friendMid, friendName) {
@@ -7965,69 +7698,68 @@ let removeFriend = function(friendMid, friendName) {
     openFriendsList();
 }
 
-// Opens the add locked slayer task modal
-let openSlayerLocked = function() {
-    slayerLockedModalOpen = true;
-    $('#slayer-locked-input').val('');
-    $('#slayer-locked-data').html('<div><div class="slayer-locked-cancel" onclick="addSlayerLocked(true)">Cancel</div><div class="slayer-locked-proceed disabled" onclick="addSlayerLocked()">Lock Slayer</div></div>');
-    $('#slayer-locked-dropdown').empty().append(`<option value='${'Select a task'}'>${'Select a task'}</option>`);
-    $('#slayer-locked-dropdown').append(`<option value="${'Manually Locked'}">${"Manually Locked"}</option>`);
-    Object.keys(slayerTasks).forEach((task) => {
-        $('#slayer-locked-dropdown').append(`<option value="${task}">${task}</option>`);
-    });
-    $('#myModal22').show();
+// Toggles the slayerLock editing interface
+let toggleEditSlayerLock = function() {
+    editingSlayerLock = !editingSlayerLock;
+    if (editingSlayerLock) {
+        tempSlayerLocked = slayerLocked;
+    }
+    openHighest2();
 }
 
-// Triggers onchange of slayer locked selection to validate submit button
+// Triggers onchange of slayer locked selection to validate slayerLocked value
 let slayerLockedChange = function() {
-    let val = $('#slayer-locked-dropdown').val();
-    let val2 = $('#slayer-locked-input').val();
-    if (val !== 'Select a task') {
-        if (!!val2 && !isNaN(parseInt(val2)) && parseInt(val2) >= 0 && parseInt(val2) <= 99 && parseInt(val2) % 1 === 0) {
-            $('.slayer-locked-proceed').removeClass('disabled');
+    let isSlayerLocked = $('#slayer-locked-dropdown').val() === 'locked';
+    let slayerLockedLevel = $('#slayer-locked-level-input').val();
+    let slayerLockedTask = $('#slayer-locked-task-dropdown').val();
+    let doNotUpdate = false;
+    let doRefresh = (tempSlayerLocked !== null) !== isSlayerLocked;
+    if (isSlayerLocked) {
+        tempSlayerLocked = {};
+        tempSlayerLocked['monster'] = slayerLockedTask;
+        tempSlayerLocked['level'] = slayerLockedLevel;
+        if (slayerLockedTask !== 'Select a task' && !!slayerLockedLevel && !isNaN(parseInt(slayerLockedLevel)) && parseInt(slayerLockedLevel) >= 0 && parseInt(slayerLockedLevel) <= 99 && parseInt(slayerLockedLevel) % 1 === 0) {
+            slayerLocked = {};
+            slayerLocked['monster'] = slayerLockedTask;
+            slayerLocked['level'] = slayerLockedLevel;
         } else {
-            $('.slayer-locked-proceed').addClass('disabled');
+            if (slayerLockedTask === 'Select a task') {
+                slayerLocked = null;
+            } else {
+                doNotUpdate = true;
+            }
         }
     } else {
-        $('.slayer-locked-proceed').addClass('disabled');
+        tempSlayerLocked = null;
+        slayerLocked = null;
     }
+    if (!doNotUpdate) {
+        calcCurrentChallengesCanvas(true);
+        setData();
+    }
+    doRefresh && openHighest2();
 }
 
-// Submits picked slayer task/level if one is chosen, then closes modal either way
-let addSlayerLocked = function(close) {
-    if (close) {
-        $('#myModal22').hide();
-        slayerLockedModalOpen = false;
-    } else {
-        let task = $('#slayer-locked-dropdown').val();
-        let level = !!$('#slayer-locked-input').val() ? parseInt($('#slayer-locked-input').val()) : NaN;
-        if (task !== 'Select a task' && !isNaN(level) && level >= 0 && level <= 99 && level % 1 === 0) {
-            if (task !== '') {
-                slayerLocked = {};
-                slayerLocked['monster'] = task;
-                slayerLocked['level'] = level;
-                calcCurrentChallengesCanvas(true);
-                setData();
-                openHighest2();
-                calcRollableSlayerTaskChunks();
-            }
-            $('#myModal22').hide();
-            slayerLockedModalOpen = false;
-        }
-    }
+// Shows the slayer lock monster on map
+let showSlayerLockOnMap = function() {
+    highest2ModalOpen && closeHighest2();
+    selectedOverlay = 'Locked Slayer Task|Slayer task';
+    clearOverlayClues(true);
+    $('#map-marker-btn').addClass('notice-me');
 }
 
 // Opens the add locked construction chunk modal
 let openConstructionLocked = function() {
+    modal.generate('constructionLockModal', onMobile);
     constructionLockedModalOpen = true;
     $('#construction-locked-input').val('');
     $('#construction-locked-data').html('<div><div class="construction-locked-cancel" onclick="addConstructionLocked(true)">Cancel</div><div class="construction-locked-proceed disabled" onclick="addConstructionLocked()">Lock Mahogany Homes</div></div>');
     $('#construction-locked-dropdown').empty().append(`<option value='${'Select a chunk'}'>${'Select a chunk'}</option>`);
     $('#construction-locked-dropdown').append(`<option value="${'Manually Locked'}">${"Manually Locked"}</option>`);
     Object.keys(constructionChunks).forEach((chunk) => {
-        $('#construction-locked-dropdown').append(`<option value="${chunk}">${chunk}</option>`);
+        $('#construction-locked-dropdown').append(`<option value="${chunk}">${constructionChunks[chunk]} (${chunk})</option>`);
     });
-    $('#myModal37').show();
+    $('#constructionLockModal').show();
 }
 
 // Triggers onchange of construction locked selection to validate submit button
@@ -8043,7 +7775,7 @@ let constructionLockedChange = function() {
 // Submits picked construction chunk/level if one is chosen, then closes modal either way
 let addConstructionLocked = function(close) {
     if (close) {
-        $('#myModal37').hide();
+        $('#constructionLockModal').remove();
         constructionLockedModalOpen = false;
     } else {
         let chunk = $('#construction-locked-dropdown').val();
@@ -8055,7 +7787,7 @@ let addConstructionLocked = function(close) {
                 setData();
                 openHighest2();
             }
-            $('#myModal37').hide();
+            $('#constructionLockModal').remove();
             constructionLockedModalOpen = false;
         }
     }
@@ -8063,18 +7795,20 @@ let addConstructionLocked = function(close) {
 
 // Opens the outer manual modal
 let openManualAddOuter = function() {
+    modal.generate('manuallyAddOuterModal', onMobile);
     onMobile && hideMobileMenu();
     manualOuterModalOpen = true;
-    $('#myModal20').show();
+    $('#manuallyAddOuterModal').show();
     modalOutsideTime = Date.now();
 }
 
 // Opens the manual add monsters modal
 let openMonstersAdd = function() {
+    modal.generate('manuallyAddStuffModal', onMobile);
     manualOuterModalOpen = false;
-    $('#myModal20').hide();
+    $('#manuallyAddOuterModal').remove();
     monsterModalOpen = true;
-    $('#myModal21').show();
+    $('#manuallyAddStuffModal').show();
     modalOutsideTime = Date.now();
     $('#searchMonsters').val('').focus();
     searchMonsters();
@@ -8211,7 +7945,8 @@ let selectManualItemPrimary = function(type, item, num) {
 // Opens the manual add tasks modal
 let openManualAdd = function() {
     manualOuterModalOpen = false;
-    $('#myModal20').hide();
+    modal.generate('manualTasksModal', onMobile);
+    $('#manuallyAddOuterModal').remove();
     fullChallengeArr = {};
     Object.keys(chunkInfo['challenges']).forEach((skill) => {
         if (skill !== 'Nonskill' && skill !== 'BiS') {
@@ -8224,7 +7959,7 @@ let openManualAdd = function() {
         }
     });
     manualModalOpen = true;
-    $('#myModal').show();
+    $('#manualTasksModal').show();
     modalOutsideTime = Date.now();
     $('#searchManual').val('').focus();
     $('.challenge-title span input').prop('checked', filterByChecked);
@@ -8238,7 +7973,7 @@ let searchManualTasks = function() {
     if (Object.keys(fullChallengeArr).filter(challenge => challenge.toLowerCase().replaceAll('~', '').replaceAll('|', '').includes(searchTemp)).length <= 100 || filterByChecked) {
         Object.keys(fullChallengeArr).filter(challenge => challenge.toLowerCase().replaceAll('~', '').replaceAll('|', '').includes(searchTemp)).sort().forEach((challenge) => {
             if (!filterByChecked || (!!manualTasks[fullChallengeArr[challenge][0]] && !!manualTasks[fullChallengeArr[challenge][0]][challenge])) {
-                $('.challenge-data').append(`<div class="noscroll result-item"><input class="noscroll" ${!!manualTasks[fullChallengeArr[challenge][0]] && !!manualTasks[fullChallengeArr[challenge][0]][challenge] && "checked"} type="checkbox" onclick="addManualTask('${encodeRFC5987ValueChars(challenge)}')" />${challenge.replaceAll(/~/g, '').replaceAll(/\|/g, '')}<span onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${fullChallengeArr[challenge][0]}', '')"><i class="info-icon fas fa-info-circle"></i></span></div>`);
+                $('.challenge-data').append(`<div class="noscroll result-item"><input class="noscroll" ${!!manualTasks[fullChallengeArr[challenge][0]] && !!manualTasks[fullChallengeArr[challenge][0]][challenge] && "checked"} type="checkbox" onclick="addManualTask('${encodeRFC5987ValueChars(challenge)}')" />${challenge.replaceAll(/~/g, '').replaceAll(/\|/g, '')}<span onclick="showDetails('${encodeRFC5987ValueChars(challenge)}', '${fullChallengeArr[challenge][0]}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
             }
         });
     } else {
@@ -8275,13 +8010,66 @@ let addManualTask = function(challenge) {
         }
     });
     calcCurrentChallengesCanvas(true);
+    setData();
 }
 
 // Opens the manual complete tasks modal
 let openManualComplete = function() {
+    modal.generate('manualCompleteModal', onMobile);
     completeModalOpen = true;
-    $('#myModal14').show();
+    $('#manualCompleteModal').show();
     modalOutsideTime = Date.now();
+}
+
+// Manually checks off tasks
+let submitCheckoffTasks = function() {
+    onMobile && hideMobileMenu();
+    checkedChallenges = {};
+    !!listOfTasksPlugin && listOfTasksPlugin.forEach((taskObj) => {
+        let name = Object.keys(taskObj).filter((key) => key !== 'prefix')[0];
+        let skill = taskObj[Object.keys(taskObj).filter((key) => key !== 'prefix')[0]];
+        checkOffChallenge(skill, name, true);
+    });
+    $('.panel-active .challenge input').prop('checked', true);
+    $('.panel-active .challenge:has(input:checked)').addClass('hide-backlog');
+    $('.panel-active .challenge:not(:has(input:checked))').removeClass('hide-backlog');
+    Object.keys(activeSubTabs).forEach((subTab) => {
+        settings['hideChecked'] && actuallyHideChecked && $('.challenge.' + subTab + '-challenge').filter($(':not(.hide-backlog)')).length === 0 ? $('.marker-' + subTab).addClass('hide-marker') : $('.marker-' + subTab).removeClass('hide-marker');
+    });
+    changeChallengeColor();
+    setData();
+    setTaskNum();
+    toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked);
+    searchActiveTasksFunc();
+}
+
+// Filters the full list of challenges
+let searchActiveTasksFunc = function() {
+    if (!settings['taskSearchbar']) {
+        return;
+    }
+    if (inEntry) {
+        $('#searchActiveTasks').val('');
+        return;
+    }
+    let searchTemp = ($('#searchActiveTasks').val() || '').toLowerCase();
+    challengeArr.forEach((line) => {
+        let el = $('.' + $(line).attr('class').trim().replaceAll(/[ \t]+/g, '.'));
+        let valid = $(line).text().toLowerCase().includes(searchTemp);
+        if (valid) {
+            el.hasClass('doubletab') && el.addClass('not-doubletab');
+            el.removeClass('searchhide').show();
+        } else {
+            el.addClass('searchhide').hide();
+        }
+    });
+    toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked, true);
+    if (searchTemp.length > 0) {
+        $('.panel-active .marker').hide();
+    } else {
+        $('.panel-active .marker').show();
+        $('.not-doubletab').removeClass('not-doubletab');
+    }
 }
 
 // Loads maps data from google sheet
@@ -8322,10 +8110,66 @@ let searchMaps = function() {
     }
 }
 
+// Formats date to pretty format
+let formatDate = function(dateStr) {
+    const date = new Date(dateStr.replaceAll('"', '').replaceAll('|', ',').replace(/\u00A0/g, ' '));
+    return date.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  }
+
+// Loads pools data from google sheet
+let loadPoolsData = function() {
+    let url = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRdsOtdI264xc_c4rXKnSr9SVyz3tn7IiJvd5OQzOU5TgnNjiW5vizAwtK5vJzoaAFVBbOdruPCtPRM/pub?gid=1428556181&single=true&output=csv';
+    fetch(url)
+    .then(response => response.text())
+    .then(data => {
+        let formattedData = {'priority': {}, 'new': {}};
+        let currentDate = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/London' }));
+        let splitData = data.split('\n');
+        splitData.forEach((row, i) => {
+            let rowSplit = row.replace(/"([^"]*?),([^"]*?)"/g, (match, part1, part2) => {
+                return `"${part1}|${part2}"`;
+            }).split(',');
+            if (i > 1) {
+                !!rowSplit[0] && (formattedData['priority'][rowSplit[0]] = { 'mapcode': rowSplit[3].includes('/?') ? rowSplit[3].split('/?')[1] : '', 'date': formatDate(rowSplit[2]), 'daysWaiting': Math.floor((currentDate.getTime() - new Date(rowSplit[2].replaceAll('"', '').replaceAll('|', ',').replace(/\u00A0/g, ' ')).getTime()) / (1000 * 3600 * 24)) });
+                !!rowSplit[6] && (formattedData['new'][rowSplit[6]] = { 'mapcode': rowSplit[9].includes('/?') ? rowSplit[9].split('/?')[1] : '', 'date': formatDate(rowSplit[8]), 'daysWaiting': Math.floor((currentDate.getTime() - new Date(rowSplit[8].replaceAll('"', '').replaceAll('|', ',').replace(/\u00A0/g, ' ')).getTime()) / (1000 * 3600 * 24)) });
+            }
+        });
+        $('.pools-list').empty();
+        let tableData = '';
+        Object.keys(formattedData['priority']).sort((uA, uB) => formattedData['priority'][uB].daysWaiting - formattedData['priority'][uA].daysWaiting).forEach((username) => {
+            tableData += `<tr><td>${username}</td><td><a href="https://source-chunk.github.io/chunk-picker-v2/?${formattedData['priority'][username].mapcode}" target="_blank">${formattedData['priority'][username].mapcode.toUpperCase()}</a></td><td>${formattedData['priority'][username].date}</td><td>${formattedData['priority'][username].daysWaiting}</td></tr>`;
+        });
+        if (Object.keys(formattedData['priority']).length === 0) {
+            $('.pools-list-a').append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No names currently in Priority Pool</span></span></div>`);
+        } else {
+            $('.pools-list-a').append(`<table><tr><th>Username</th><th>Chunk Picker Map</th><th>Date Joined</th><th>Days Waiting</th></tr>${tableData}</table>`);
+        }
+        tableData = '';
+        Object.keys(formattedData['new']).sort((uA, uB) => formattedData['new'][uB].daysWaiting - formattedData['new'][uA].daysWaiting).forEach((username) => {
+            tableData += `<tr><td>${username}</td><td><a href="https://source-chunk.github.io/chunk-picker-v2/?${formattedData['new'][username].mapcode}" target="_blank">${formattedData['new'][username].mapcode.toUpperCase()}</a></td><td>${formattedData['new'][username].date}</td><td>${formattedData['new'][username].daysWaiting}</td></tr>`;
+        });
+        if (Object.keys(formattedData['new']).length === 0) {
+            $('.pools-list-b').append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No names currently in Waiting Pool</span></span></div>`);
+        } else {
+            $('.pools-list-b').append(`<table><tr><th>Username</th><th>Chunk Picker Map</th><th>Date Joined</th><th>Days Waiting</th></tr>${tableData}</table>`);
+        }
+        let kickText = splitData[10].replace(/"([^"]*?),([^"]*?)"/g, (match, part1, part2) => {
+            return `"${part1}|${part2}"`;
+        }).split(',')[13].replaceAll('"', '').replaceAll('|', ',');
+        $('.pools-period-c').text(kickText);
+        $('.content12a .subtitle, .content12b .subtitle').show();
+    });
+}
+
 // Opens the user-inputted tasks modal
 let openUserTasks = function() {
+    modal.generate('userTaskModal', onMobile);
     manualOuterModalOpen = false;
-    $('#myModal20').hide();
+    $('#manuallyAddOuterModal').remove();
     userTasksModalOpen = true;
     $('#usertasks-data').html('<span class="usertasks-list" onclick="openUserTasksList()">Show Added Tasks</span><div><div class="usertasks-cancel" onclick="addUserTask(true)">Cancel</div><div class="usertasks-proceed disabled" onclick="addUserTask()">Add task</div></div>');
     $('#usertasks-skill-dropdown').empty().append(`<option value='${'Select a skill'}'>${'Select a skill'}</option>`);
@@ -8335,24 +8179,26 @@ let openUserTasks = function() {
     });
     $('#usertasks-level-input > input').val(1);
     $('#usertasks-name-input > input').val('');
-    $('#myModal47').show();
+    $('#userTaskModal').show();
     modalOutsideTime = Date.now();
 }
 
 // Opens the usertasks list modal
 let openUserTasksList = function() {
+    modal.generate('userTasksListModal', onMobile);
     userTasksListModalOpen = true;
     showUserTasksList();
-    $('#myModal48').show();
+    $('#userTasksListModal').show();
     modalOutsideTime = Date.now();
 }
 
 // Shows confirmation modal for deleting usertask
 let showDeleteUserTaskConfirmation = function(challenge, skill) {
+    modal.generate('deleteUserTaskWarningModal', onMobile);
     userTaskDeleteConfirmationModalOpen = true;
     userTaskSavedName = decodeQueryParam(challenge);
     userTaskSavedSkill = skill;
-    $('#myModal49').show();
+    $('#deleteUserTaskWarningModal').show();
     modalOutsideTime = Date.now();
 }
 
@@ -8362,7 +8208,7 @@ let cancelUserTaskDelete = function() {
     userTaskSavedName = null;
     userTaskSavedSkill = null;
     modalOutsideTime = Date.now();
-    $('#myModal49').hide();
+    $('#deleteUserTaskWarningModal').remove();
 }
 
 // Deletes the saved usertask
@@ -8377,7 +8223,7 @@ let deleteUserTask = function() {
     userTaskSavedName = null;
     userTaskSavedSkill = null;
     modalOutsideTime = Date.now();
-    $('#myModal49').hide();
+    $('#deleteUserTaskWarningModal').remove();
     showUserTasksList();
     calcCurrentChallengesCanvas(true);
     setData();
@@ -8388,7 +8234,7 @@ let showUserTasksList = function() {
     $('.usertasks-list-data').empty();
     !!userTasks && Object.keys(userTasks).forEach((skill) => {
         !!userTasks[skill] && Object.keys(userTasks[skill]).forEach((challenge) => {
-            $('.usertasks-list-data').append(`<div class="noscroll result-item"><b>${skill === 'Extra' ? '[Custom Tasks]' : `[${userTasks[skill][challenge]}] ${skill}:`}</b> ${challenge.replaceAll(/~/g, '').replaceAll(/\|/g, '')}<span onclick="showDeleteUserTaskConfirmation('${encodeRFC5987ValueChars(challenge)}', '${skill}', '')"><i class="info-icon fas fa-trash-alt"></i></span></div>`);
+            $('.usertasks-list-data').append(`<div class="noscroll result-item"><b>${skill === 'Extra' ? '[Custom Tasks]' : `[${userTasks[skill][challenge]}] ${skill}:`}</b> ${challenge.replaceAll(/~/g, '').replaceAll(/\|/g, '')}<span onclick="showDeleteUserTaskConfirmation('${encodeRFC5987ValueChars(challenge)}', '${skill}', '')"><i class="info-icon fa-solid fa-trash-alt"></i></span></div>`);
         });
     });
     if ($('.usertasks-list-data').children().length === 0) {
@@ -8431,7 +8277,7 @@ let checkUserTasksValid = function() {
 // Submits user task if added, then closes modal either way
 let addUserTask = function(close) {
     if (close) {
-        $('#myModal47').hide();
+        $('#userTaskModal').remove();
         userTasksModalOpen = false;
     } else {
         if ($('.usertasks-proceed').hasClass('disabled')) {
@@ -8439,7 +8285,7 @@ let addUserTask = function(close) {
         }
         let skill = $('#usertasks-skill-dropdown').val();
         let level = parseInt($('#usertasks-level-input > input').val());
-        let name = $('#usertasks-name-input > input').val() + '~||~';
+        let name = DOMPurify.sanitize($('#usertasks-name-input > input').val() + '~||~', { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
         if (skill === 'Other') {
             skill = 'Extra';
         }
@@ -8462,7 +8308,7 @@ let addUserTask = function(close) {
                 calcCurrentChallengesCanvas(true);
                 setData();
             }
-            $('#myModal47').hide();
+            $('#userTaskModal').remove();
             userTasksModalOpen = false;
         }
     }
@@ -8489,9 +8335,10 @@ let loadUserTasks = function() {
 
 // Opens the clipboard modal
 let openClipboard = function() {
+    modal.generate('miscellaneousActionsModal', onMobile);
     onMobile && hideMobileMenu();
     clipboardModalOpen = true;
-    $('#myModal38').show();
+    $('#miscellaneousActionsModal').show();
     settingsOpen = false;
     $('.settings-menu').hide();
     $('.settings').css({ 'color': 'var(--colorText)' });
@@ -8502,9 +8349,11 @@ let openClipboard = function() {
 // Opens the search within my chunks modal
 let openSearch = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('searchModal', onMobile);
         onMobile && hideMobileMenu();
         searchModalOpen = true;
-        $('#myModal10').show();
+        $('.help2').html(`${tooltip.generate('searchTermsTooltips', '<span>~</span>', 'searchTermsTooltips', onMobile ? 'bottom' : 'right')}`);
+        $('#searchModal').show();
         modalOutsideTime = Date.now();
         $('#searchChunks').val('').focus();
         searchWithinChunks();
@@ -8518,27 +8367,27 @@ let searchWithinChunks = function() {
     onlyInitialData ? $(`.searchchunks-initwarning`).show() : $(`.searchchunks-initwarning`).hide();
     if (searchTemp.startsWith('~') && searchTemp.toLowerCase() === '~items' && Object.keys(baseChunkData).length > 0) {
         Object.keys(baseChunkData['items']).length > 0 && $('.searchchunks-data').append(`<div class="search-header noscroll"><b class="noscroll">Items</b></div>`);
-        Object.keys(baseChunkData['items']).length > 0 && Object.keys(baseChunkData['items']).sort().forEach((item) => {
+        Object.keys(baseChunkData['items']).length > 0 && Object.keys(baseChunkData['items']).filter((item) => !item.includes('^')).sort().forEach((item) => {
             $('.searchchunks-data').append(`<div class="search-result noscroll"><span class='noscroll' onclick='openSearchDetails("items", "${encodeRFC5987ValueChars(item)}")'>${item.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '')}</span></div>`);
         });
     } else if (searchTemp.startsWith('~') && searchTemp.toLowerCase() === '~monsters' && Object.keys(baseChunkData).length > 0) {
         Object.keys(baseChunkData['monsters']).length > 0 && $('.searchchunks-data').append(`<div class="search-header noscroll"><b class="noscroll">Monsters</b></div>`);
-        Object.keys(baseChunkData['monsters']).length > 0 && Object.keys(baseChunkData['monsters']).sort().forEach((monster) => {
+        Object.keys(baseChunkData['monsters']).length > 0 && Object.keys(baseChunkData['monsters']).filter((monster) => !monster.includes('^')).sort().forEach((monster) => {
             $('.searchchunks-data').append(`<div class="search-result noscroll"><span class='noscroll' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(monster)}")'>${monster.replaceAll(/~/g, '').replaceAll(/\|/g, '')}</span></div>`);
         });
     } else if (searchTemp.startsWith('~') && searchTemp.toLowerCase() === '~npcs' && Object.keys(baseChunkData).length > 0) {
         Object.keys(baseChunkData['npcs']).length > 0 && $('.searchchunks-data').append(`<div class="search-header noscroll"><b class="noscroll">Npcs</b></div>`);
-        Object.keys(baseChunkData['npcs']).length > 0 && Object.keys(baseChunkData['npcs']).sort().forEach((npc) => {
+        Object.keys(baseChunkData['npcs']).length > 0 && Object.keys(baseChunkData['npcs']).filter((npc) => !npc.includes('^')).sort().forEach((npc) => {
             $('.searchchunks-data').append(`<div class="search-result noscroll"><span class='noscroll' onclick='openSearchDetails("npcs", "${encodeRFC5987ValueChars(npc)}")'>${npc.replaceAll(/~/g, '').replaceAll(/\|/g, '')}</span></div>`);
         });
     } else if (searchTemp.startsWith('~') && searchTemp.toLowerCase() === '~objects' && Object.keys(baseChunkData).length > 0) {
         Object.keys(baseChunkData['objects']).length > 0 && $('.searchchunks-data').append(`<div class="search-header noscroll"><b class="noscroll">Objects</b></div>`);
-        Object.keys(baseChunkData['objects']).length > 0 && Object.keys(baseChunkData['objects']).sort().forEach((object) => {
+        Object.keys(baseChunkData['objects']).length > 0 && Object.keys(baseChunkData['objects']).filter((object) => !object.includes('^')).sort().forEach((object) => {
             $('.searchchunks-data').append(`<div class="search-result noscroll"><span class='noscroll' onclick='openSearchDetails("objects", "${encodeRFC5987ValueChars(object)}")'>${object.replaceAll(/~/g, '').replaceAll(/\|/g, '')}</span></div>`);
         });
     } else if (searchTemp.startsWith('~') && searchTemp.toLowerCase() === '~shops' && Object.keys(baseChunkData).length > 0) {
         Object.keys(baseChunkData['shops']).length > 0 && $('.searchchunks-data').append(`<div class="search-header noscroll"><b class="noscroll">Shops</b></div>`);
-        Object.keys(baseChunkData['shops']).length > 0 && Object.keys(baseChunkData['shops']).sort().forEach((shop) => {
+        Object.keys(baseChunkData['shops']).length > 0 && Object.keys(baseChunkData['shops']).filter((shop) => !shop.includes('^')).sort().forEach((shop) => {
             $('.searchchunks-data').append(`<div class="search-result noscroll"><span class='noscroll' onclick='openSearchDetails("shops", "${encodeRFC5987ValueChars(shop)}")'>${shop.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '')}</span></div>`);
         });
     } else if (searchTemp.startsWith('~') && Object.keys(baseChunkData).length > 0) {
@@ -8616,11 +8465,13 @@ let findFraction = function(fraction) {
 
 // Opens the search details modal
 let openSearchDetails = function(category, name, prevCategory, prevName) {
+    modal.generate('searchDetailsModal', onMobile);
     searchDetailsParams = [category, name, prevCategory, prevName];
     name = decodeQueryParam(name);
     searchDetailsModalOpen = true;
+    $('#searchdetails-sorter-dropdown').val(searchDetailSortBy);
     if (prevCategory && prevName) {
-        $('.searchdetails-back').show().html(`<i class="fas fa-arrow-left noscrollhard" onclick="openSearchDetails('${prevCategory}', '${prevName}')"></i>`);
+        $('.searchdetails-back').show().html(`<i class="fa-solid fa-arrow-left noscrollhard" onclick="openSearchDetails('${prevCategory}', '${prevName}')"></i>`);
     } else {
         $('.searchdetails-back').hide();
     }
@@ -8657,7 +8508,7 @@ let openSearchDetails = function(category, name, prevCategory, prevName) {
         if (typeof baseChunkData[category][name][source] !== "boolean" && skills.includes(baseChunkData[category][name][source].split('-')[1])) {
             formattedSource += baseChunkData[category][name][source].split('-')[1].replaceAll(/\*/g, '');
             formattedSource += ` (${source.replaceAll(/~\|/g, '').replaceAll(/\|~/g, '').replaceAll(/\*/g, '')})`;
-            formattedSource += `<span class='double-search-icon' onclick="showDetails('` + encodeRFC5987ValueChars(source).replaceAll(/\~/g, '\~\\').replaceAll(/\|/g, '\|\\') + `', '` + baseChunkData[category][name][source].split('-')[1].replaceAll(/\*/g, '') + `')"><i class="quest-icon fas fa-info-circle"></i></span>`;
+            formattedSource += `<span class='double-search-icon' onclick="showDetails('` + encodeRFC5987ValueChars(source).replaceAll(/\~/g, '\~\\').replaceAll(/\|/g, '\|\\') + `', '` + baseChunkData[category][name][source].split('-')[1].replaceAll(/\*/g, '') + `')"><i class="quest-icon fa-solid fa-info-circle"></i></span>`;
         } else if (typeof baseChunkData[category][name][source] !== "boolean" && !baseChunkData[category][name][source].includes('primary') && !baseChunkData[category][name][source].includes('secondary') && baseChunkData[category][name][source] !== 'shop') {
             formattedSource += `-${baseChunkData[category][name][source].replaceAll(/\*/g, '')}`;
         } else if (typeof baseChunkData[category][name][source] !== "boolean") {
@@ -8666,9 +8517,9 @@ let openSearchDetails = function(category, name, prevCategory, prevName) {
                 !!dropTablesGlobal[source][name] && Object.keys(dropTablesGlobal[source][name]).forEach((amount) => {
                     tempFormattedSource = formattedSource;
                     tempFormattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}, qty: ${amount}, ${dropTablesGlobal[source][name][amount]})`;
-                    tempFormattedSource += `<span class='double-search-icon' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(source)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fas fa-search"></i></span>`;
+                    tempFormattedSource += `<span class='double-search-icon' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(source)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fa-solid fa-search"></i></span>`;
                     shouldRank = true;
-                    tempDroprate = dropTablesGlobal[source][name][amount].split('/')[0] / dropTablesGlobal[source][name][amount].split('/')[1];
+                    tempDroprate = dropTablesGlobal[source][name][amount].includes('/') ? dropTablesGlobal[source][name][amount].split('/')[0].replaceAll(',', '') / dropTablesGlobal[source][name][amount].split('/')[1].replaceAll(',', '') : (dropTablesGlobal[source][name][amount] === 'Always' ? 1 : 1/999999999999999);
                     formattedSources.push(tempFormattedSource);
                     rankings[tempFormattedSource] = {
                         shouldRank,
@@ -8679,17 +8530,44 @@ let openSearchDetails = function(category, name, prevCategory, prevName) {
                 });
             } else if (baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '') === 'drop' && dropRatesGlobal.hasOwnProperty(source) && dropRatesGlobal[source].hasOwnProperty(name)) {
                 formattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}, ${dropRatesGlobal[source][name]})`;
-                tempDroprate = dropRatesGlobal[source][name].split('/')[0] / dropRatesGlobal[source][name].split('/')[1];
-            } else if (baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '') === 'drop' && chunkInfo['challenges']['Slayer'].hasOwnProperty(source) && chunkInfo['challenges']['Slayer'][source].hasOwnProperty('Output') && chunkInfo['skillItems']['Slayer'].hasOwnProperty(chunkInfo['challenges']['Slayer'][source]['Output']) && chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']].hasOwnProperty(name)) {
-                let dropRate = isNaN(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0]) ? Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0] : findFraction(parseFloat(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0].split('/')[1]));
-                formattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}, ${dropRate})`;
-                formattedSource += `<span class='double-search-icon' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1))}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fas fa-search"></i></span>`;
-                shouldRank = true;
-                tempDroprate = dropRate.split('/')[0] / dropRate.split('/')[1];
+                tempDroprate = dropRatesGlobal[source][name].includes('/') ? dropRatesGlobal[source][name].split('/')[0].replaceAll(',', '') / dropRatesGlobal[source][name].split('/')[1].replaceAll(',', '') : (dropRatesGlobal[source][name] === 'Always' ? 1 : 1/999999999999999);
+            } else if (baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '') === 'drop' && chunkInfo['challenges']['Slayer'].hasOwnProperty(source) && chunkInfo['challenges']['Slayer'][source].hasOwnProperty('Output') && ((chunkInfo['skillItems']['Slayer'].hasOwnProperty(chunkInfo['challenges']['Slayer'][source]['Output']) && chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']].hasOwnProperty(name)) || (!!dropTablesGlobal[source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1)] && !!dropTablesGlobal[source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1)][name]))) {
+                let monster = source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1);
+                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][name]) {
+                    let tempFormattedSource;
+                    Object.keys(dropTablesGlobal[monster][name]).forEach((amount) => {
+                        tempFormattedSource = formattedSource;
+                        tempFormattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}, qty: ${amount}, ${dropTablesGlobal[monster][name][amount]})`;
+                        tempFormattedSource += `<span class='double-search-icon' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(monster)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fa-solid fa-search"></i></span>`;
+                        shouldRank = true;
+                        tempDroprate = dropTablesGlobal[monster][name][amount].includes('/') ? dropTablesGlobal[monster][name][amount].split('/')[0].replaceAll(',', '') / dropTablesGlobal[monster][name][amount].split('/')[1].replaceAll(',', '') : (dropTablesGlobal[monster][name][amount] === 'Always' ? 1 : 1/999999999999999);
+                        formattedSources.push(tempFormattedSource);
+                        rankings[tempFormattedSource] = {
+                            shouldRank,
+                            name: monster,
+                            droprate: tempDroprate,
+                        };
+                        alreadyPushed = true;
+                    });
+                } else {
+                    let dropRate = isNaN(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0]) ? Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0] : findFraction(parseFloat(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.values(chunkInfo['skillItems']['Slayer'][chunkInfo['challenges']['Slayer'][source]['Output']][name])[0].split('/')[1]));
+                    formattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}, ${dropRate})`;
+                    formattedSource += `<span class='double-search-icon' onclick='openSearchDetails("monsters", "${encodeRFC5987ValueChars(source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1))}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fa-solid fa-search"></i></span>`;
+                    shouldRank = true;
+                    tempDroprate = dropRate.includes('/') ? dropRate.split('/')[0].replaceAll(',', '') / dropRate.split('/')[1].replaceAll(',', '') : (dropRate === 'Always' ? 1 : 1/999999999999999);
+                }
             } else {
                 formattedSource += ` (${baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')})`;
                 if (baseChunkData[category][name][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '') === 'shop') {
-                    formattedSource += `<span class='double-search-icon' onclick='openSearchDetails("shops", "${encodeRFC5987ValueChars(source)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fas fa-search"></i></span>`;
+                    let realSource = source;
+                    if (source.includes('|')) {
+                        realSource = source.split('|')[1].charAt(0).toUpperCase() + source.split('|')[1].slice(1);
+                    }
+                    if (baseChunkData['npcs'].hasOwnProperty(realSource)) {
+                        formattedSource += `<span class='double-search-icon' onclick='openSearchDetails("npcs", "${encodeRFC5987ValueChars(realSource)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fa-solid fa-search"></i></span>`;
+                    } else {
+                        formattedSource += `<span class='double-search-icon' onclick='openSearchDetails("shops", "${encodeRFC5987ValueChars(realSource)}", "${category}", "${encodeRFC5987ValueChars(name)}")'><i class="fa-solid fa-search"></i></span>`;
+                    }
                     shouldRank = true;
                     tempDroprate = 1;
                 }
@@ -8707,7 +8585,7 @@ let openSearchDetails = function(category, name, prevCategory, prevName) {
     formattedSources.sort((a, b) => (rankings[b]['shouldRank'] - rankings[a]['shouldRank'] !== 0) ? (rankings[b]['shouldRank'] - rankings[a]['shouldRank']) : (searchDetailSortBy === 'Alphabetical' ? (rankings[a]['name'].localeCompare(rankings[b]['name'])) : (rankings[b]['droprate'] - rankings[a]['droprate']))).forEach((formattedSource) => {
         $('.searchdetails-data').append(`<div class="noscroll results">${formattedSource.replaceAll(/\|~/g, '').replaceAll(/~\|/g, '').replaceAll(/\*/g, '').replaceAll('\~\\', '~').replaceAll('\|\\', '|')}</div>`);
     });
-    $('#myModal11').show();
+    $('#searchDetailsModal').show();
     modalOutsideTime = Date.now();
     document.getElementById('searchdetails-data').scrollTop = 0;
 }
@@ -8722,6 +8600,7 @@ let searchDetailsSorterChange = function() {
 let openHighest = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
         onMobile && hideMobileMenu();
+        modal.generate('highestModal', onMobile);
         highestModalOpen = true;
         let combatStyles = [];
         combatStyles.push('Melee');
@@ -8765,13 +8644,13 @@ let openHighest = function() {
             let veracs = {"Verac's helm": true, "Verac's brassard": true, "Verac's plateskirt": true, "Verac's flail": true, "Amulet of the damned (full)": true};
             slots.forEach((slot) => {
                 if (highestOverallLocal.hasOwnProperty(combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()) && highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()] !== 'N/A') {
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll item-pic'><img class='noscroll slot-icon' src='./resources/Clean_slot.png' title='${slot}' /><img class='noscroll' src="./resources/equipment_icons/${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()].replaceAll(/ /g, '_')}.png" onError='this.onerror=null;this.src="./resources/${slot}_slot.png"' /><img class='noscroll slot-icon hidden-slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /></span><span class='noscroll slot-text'><a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeURI(highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()])}" target="_blank">${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]}</a></span><span class='double-search-icon' onclick='openSearchDetails("items", "${encodeRFC5987ValueChars(highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()])}")'><i class="fas fa-search"></i></span></div>`);
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll item-pic'><img class='noscroll slot-icon' src='./resources/Clean_slot.png' title='${slot}' /><img class='noscroll' src="./resources/equipment_icons/${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()].replaceAll(/ /g, '_')}.png" onError='this.onerror=null;this.src="./resources/${slot}_slot.png"' /><img class='noscroll slot-icon hidden-slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /></span><span class='noscroll slot-text'><a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeURI(highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()])}" target="_blank">${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]}</a></span><span class='double-bis-icon-container'>${filterByObtainedBiS && bisUpgrades.hasOwnProperty(combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()) ? `<span class='bis-upgrades noscroll' onclick='openBisUpgrades("${combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()}")' title='Slot Upgrade Chart'><i class="fa-solid fa-arrow-trend-up"></i></span>` : ''}<span class='bis-search noscroll' onclick='openSearchDetails("items", "${encodeRFC5987ValueChars(highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()])}")'><i class="fa-solid fa-search"></i></span></span></div>`);
                     !!chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]] && (prayerBonus += chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]]['prayer']);
                 } else if (highestOverallLocal.hasOwnProperty(combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()) && highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()] === 'N/A') {
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><img class='noscroll slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /><span class='noscroll slot-text'>${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]}</span></div>`);
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><img class='noscroll slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /><span class='noscroll slot-text'>${highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]}</span><span class='double-bis-icon-container'>${filterByObtainedBiS && bisUpgrades.hasOwnProperty(combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()) ? `<span class='bis-upgrades noscroll' onclick='openBisUpgrades("${combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()}")' title='Slot Upgrade Chart'><i class="fa-solid fa-arrow-trend-up"></i></span>` : ''}</span></div>`);
                     !!chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]] && (prayerBonus += chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]]['prayer']);
                 } else if (slot !== 'Ammo (2h)') {
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><img class='noscroll slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /><span class='noscroll slot-text'>None</span></div>`);
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><img class='noscroll slot-icon' src='./resources/${slot}_slot.png' title='${slot}' /><span class='noscroll slot-text'>None</span><span class='double-bis-icon-container'>${filterByObtainedBiS && bisUpgrades.hasOwnProperty(combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()) ? `<span class='bis-upgrades noscroll' onclick='openBisUpgrades("${combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()}")' title='Slot Upgrade Chart'><i class="fa-solid fa-arrow-trend-up"></i></span>` : ''}</span></div>`);
                     !!chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]] && (prayerBonus += chunkInfo['equipment'][highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()]]['prayer']);
                 }
                 if (combatStyle === 'Prayer' && !!highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()] && veracs.hasOwnProperty(highestOverallLocal[combatStyle.replaceAll(' ', '_') + '-' + slot.toLowerCase()])) {
@@ -8782,7 +8661,7 @@ let openHighest = function() {
                 if (veracs.length === 0) {
                     prayerBonus += 7;
                 }
-                $('.Prayer-body .prayer-bonus-inner').html(prayerBonus);
+                $('.Prayer-body .prayer-bonus-inner').text(prayerBonus);
             }
         });
         if (highestTab === undefined || !combatStyles.includes(highestTab.replaceAll('_', ' '))) {
@@ -8791,7 +8670,7 @@ let openHighest = function() {
         $('.style-body').hide();
         $(`.${highestTab}-button`).addClass('active-tab');
         $(`.${highestTab}-body`).show();
-        $('#myModal12').show();
+        $('#highestModal').show();
         modalOutsideTime = Date.now();
         document.getElementById('highest-data').scrollTop = 0;
     }
@@ -8803,9 +8682,66 @@ let changeBiSFilterBy = function() {
     openHighest();
 }
 
+// Opens the bis upgrades modal
+let openBisUpgrades = function(key) {
+    bisUpgradesModalOpen = true;
+    modal.generate('slotUpgradeModal', onMobile);
+    $('.bis-upgrades-data').empty();
+    $('.bis-upgrades-slot-name').text(`[${key.replaceAll('_', ' ').replaceAll('-', ' ')}]`);
+    let slot = key.split('-')[1];
+    bisUpgrades[key].forEach((equip, i) => {
+        $(`.bis-upgrades-data`).append(`<div class='noscroll row'><span class='noscroll item-pic'><img class='noscroll slot-icon' src='./resources/Clean_slot.png' title="${equip}" /><img class='noscroll' src="./resources/equipment_icons/${equip.replaceAll(/ /g, '_')}.png" onError='this.onerror=null;this.src="./resources/${slot}_slot.png"' title="${equip}" /></span><span class='noscroll slot-text'><a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeURI(equip)}" target="_blank">${equip}</a></span><span class='double-search-icon' onclick='openSearchDetails("items", "${encodeRFC5987ValueChars(equip)}")'><i class="fa-solid fa-search"></i></span></div>`);
+        (i < (bisUpgrades[key].length - 1)) && $(`.bis-upgrades-data`).append(`<div class='noscroll arrow-row' title='Upgrades to'><i class="fa-solid fa-angles-up"></i></div>`);
+    });
+    $('#slotUpgradeModal').show();
+    modalOutsideTime = Date.now();
+    document.getElementById('bis-upgrades-data').scrollTop = 0;
+}
+
+// Calculates clue chance (close approximation) for given starting amount of clues with given success probability and completion step weightings
+let calcClueChanceForTier = function(startNumClues, successProb, targetTotalsObj) {
+  // Compute the probability of getting exactly `k` total successes (reroll system)
+  const cluesRollingNum = startNumClues <= 0 ? 1 : startNumClues;
+  const totalSuccessProbability2 = (cluesRollingNum, successProb, k) => {
+    const combinations = (a, b) => {
+      let result = 1;
+      for (let i = 1; i <= b; i++) {
+        result *= (a - (b - i)) / i;
+      }
+      return result;
+    };
+    return combinations(k + cluesRollingNum - 1, k) * Math.pow(successProb, k) * Math.pow((1 - successProb), cluesRollingNum);
+  };
+
+  const entries = Object.entries(targetTotalsObj);
+  const totalWeight = entries.reduce((sum, [, w]) => sum + w, 0);
+  const weights = entries.map(([t, w]) => w / totalWeight);
+
+  return entries.reduce((sum, [totalStr, _], i) => {
+    const target = parseInt(totalStr) - startNumClues;
+
+    // Probability of at least `target` successes = 1 - sum of probabilities below target
+    let probAtLeast = 1;
+    for (let k = 0; k < target; k++) {
+      probAtLeast -= totalSuccessProbability2(cluesRollingNum, successProb, k);
+    }
+
+    return sum + weights[i] * probAtLeast;
+  }, 0);
+};
+
+// Calculates the completion chance per inputted clue tier
+let calcClueChances = function(tier) {
+    let chance = 0;
+    let baseChance = (numClueTasksPossible[tier.toLowerCase()] / numClueTasks[tier.toLowerCase()]) || 0;
+    chance = calcClueChanceForTier(parseInt(prevValueLevelInput['ClueSteps']), baseChance, clueStepAmounts[tier]);
+    return `<div class='noscroll row'><span class='noscroll clue-tier'><img class='noscroll tier-icon' src='./resources/${tier}_clue.png' title='${tier}' />${tier} <span onclick="openClueChunks('${tier.toLowerCase()}')"><i class="clue-info-icon fa-solid fa-info-circle"></i></span></span></span><span class='noscroll clue-possible'>${numClueTasksPossible[tier.toLowerCase()]} / ${numClueTasks[tier.toLowerCase()]} (${Math.round((baseChance * 100) * 100) / 100}%) <span onclick="openDoableClueSteps('${tier.toLowerCase()}')"><i class="clue-info-icon fa-solid fa-info-circle"></i></span></span><span class='noscroll clue-percent'> ${(Math.round((chance * 100) * 100) / 100).toLocaleString(undefined, {minimumIntegerDigits: 2, minimumFractionDigits: 2})}%</span></div>`;
+}
+
 // Opens the highest2 modal
-let openHighest2 = function() {
+let openHighest2 = function(notScrollTop) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('highest2Modal', onMobile);
         onMobile && hideMobileMenu();
         highest2ModalOpen = true;
         let combatStyles = [];
@@ -8840,17 +8776,32 @@ let openHighest2 = function() {
                         boost = highestOverall[skill].match(/\{[0-9]+\}/g)[0].match(/\d+/)[0];
                     }
                     let completedNum = checkedAllTasks.hasOwnProperty(skill) && globalValids.hasOwnProperty(skill) ? Math.min(Object.keys(checkedAllTasks[skill]).filter(task => globalValids[skill].hasOwnProperty(task) && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task))).length, Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length) : 0;
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll skill-icon-wrapper'><img class='noscroll skill-icon' src='./resources/${skill}_skill.png' title='${skill}' /></span><span class='noscroll skill-text${settings['allTasks'] ? ' narrow' : ''}'>${(testMode || !(viewOnly || inEntry || locked)) ? `<span class='noscroll edit-highest' onclick='openPassiveModal("${skill}")'><i class="noscroll fas fa-edit"></i></span>` : ''}${(!!skillTask ? '<b class="noscroll">[' + (boost > 0 ? (chunkInfo['challenges'][skill][skillTask]['Level'] - boost) + '] (+' + boost + ')' : chunkInfo['challenges'][skill][skillTask]['Level'] + ']') + '</b> ' : '') + (skillTask || 'None').replaceAll('~', '').replaceAll('|', '')} ${skillTask ? `<span class="task-info" onclick="showDetails('${encodeRFC5987ValueChars(skillTask)}', '${skill}', '')"><i class="info-icon fas fa-info-circle"></i></span>` : ''}</span><span class='noscroll skill-button ${onMobile ? 'mobile' : ''} ${(primarySkill[skill] ? 'active' : '')}'>${primarySkill[skill] ? `<div class='noscroll methods-button' onclick='viewPrimaryMethodsOrTasks("${skill}", false)'>View Methods</div></span>` : `<div class='noscroll'>None</div></span>`}${settings['allTasks'] ? `<span class='noscroll skill-button2 ${(!!globalValids[skill] && Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > 0 ? 'active' : '')}'>${!!globalValids[skill] && Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > 0 ? `<div class='noscroll tasks-button ${skill}-tasks-button ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}' onclick='viewPrimaryMethodsOrTasks("${skill}", true)'>Tasks <span class='noscroll'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span></div>` : `<div class='noscroll'>None</div>`}` : ''}${(testMode || !(viewOnly || inEntry || locked)) ? `<span class='noscroll manualprimary-highest' onclick='openManualPrimaryContextMenu("${skill}")'><i class="noscroll fas fa-cogs"></i></span>` : ''}</span></div>`);
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll skill-icon-wrapper'><img class='noscroll skill-icon' src='./resources/${skill}_skill.png' title='${skill}' /></span><span class='noscroll skill-text${settings['allTasks'] ? ' narrow' : ''}'>${(testMode || !(viewOnly || inEntry || locked)) ? `<span class='noscroll edit-highest' onclick='openPassiveModal("${skill}")'><i class="noscroll fa-solid fa-edit"></i></span>` : ''}${(!!skillTask ? '<b class="noscroll">[' + (boost > 0 ? (chunkInfo['challenges'][skill][skillTask]['Level'] - boost) + '] (+' + boost + ')' : chunkInfo['challenges'][skill][skillTask]['Level'] + ']') + '</b> ' : '') + (skillTask || 'None').replaceAll('~', '').replaceAll('|', '')} ${skillTask ? `<span class="task-info" onclick="showDetails('${encodeRFC5987ValueChars(skillTask)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span>` : ''}</span><span class='noscroll skill-button ${onMobile ? 'mobile' : ''} ${(primarySkill[skill] ? 'active' : '')}'>${primarySkill[skill] ? `<div class='noscroll methods-button' onclick='viewPrimaryMethodsOrTasks("${skill}", false)'>View Methods</div></span>` : `<div class='noscroll'>None</div></span>`}${settings['allTasks'] ? `<span class='noscroll skill-button2 ${(!!globalValids[skill] && Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > 0 ? 'active' : '')}'>${!!globalValids[skill] && Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > 0 ? `<div class='noscroll tasks-button ${skill}-tasks-button ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}' onclick='viewPrimaryMethodsOrTasks("${skill}", true)'>Tasks <span class='noscroll'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span></div>` : `<div class='noscroll'>None</div>`}` : ''}${(testMode || !(viewOnly || inEntry || locked)) ? `<span class='noscroll manualprimary-highest' onclick='openManualPrimaryContextMenu("${skill}")'><i class="noscroll fa-solid fa-cogs"></i></span>` : ''}</span></div>`);
                 });
-                (testMode || !(viewOnly || inEntry || locked)) ? $(`.skill-button, .skill-button2`).addClass('extra-gear-room') : $(`.skill-button, .skill-button2`).removeClass('extra-gear-room');
+                (testMode || !(viewOnly || inEntry || locked)) ? $(`.skill-button, .skill-button2, .button2-table-header`).addClass('extra-gear-room') : $(`.skill-button, .skill-button2, .button2-table-header`).removeClass('extra-gear-room');
                 settings['allTasks'] && $(`.skill-button`).removeClass('extra-gear-room');
             } else if (combatStyle === 'Slayer') {
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll slayer-header'>Slayer is currently <b class='noscroll slayer-locked-status ${!!slayerLocked ? 'red' : 'green'}'>${!!slayerLocked ? '<i class="fas fa-lock"></i>' : '<i class="fas fa-unlock"></i>'} ${!!slayerLocked ? 'LOCKED' : 'UNLOCKED'}</b> ${!!slayerLocked ? '(' + `<a class='noscroll' href='${"https://oldschool.runescape.wiki/w/" + encodeURI(slayerLocked['monster'].replace(/[!'()*]/g, escape))}' target='_blank'>${slayerLocked['monster'].replaceAll(/~/g, '').replaceAll(/\|/g, '')}</a>` + ')' : ''} ${!!slayerLocked ? ' at Level ' + slayerLocked['level'] : ''}</div>`);
-                (testMode || !(viewOnly || inEntry || locked)) && !!slayerLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll slayer-unlock-container'><span class='noscroll slayer-unlock-button' onclick='unlockSlayer()'><i class="fas fa-unlock"></i>Manually Unlock</span></div>`);
-                (testMode || !(viewOnly || inEntry || locked)) && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll slayer-lock-container'><span class='noscroll slayer-lock-button' onclick='openSlayerLocked()'>${!!slayerLocked ? '<i class="fas fa-edit"></i>' : '<i class="fas fa-lock"></i>'}${!!slayerLocked ? 'Change Locked Monster' : 'Lock Slayer'}</span></div>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<hr class='noscroll'>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll slayer-task-calc-title'>Slayer Task Calculator</div>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll slayer-calc-container'><span class="noscroll"><span class="noscroll combat-level-label">Combat Level:</span> <input class="noscroll combat-level-input" value="${prevValueLevelInput['Combat']}" /></span><span class="noscroll"><span class="noscroll combat-level-label">Slayer Level:</span> <input class="noscroll slayer-level-input" value="${prevValueLevelInput['Slayer']}" /></span><br /><span class="checkboxes noscroll">Ignore Combat Level: <input type="checkbox" class="noscroll ignore-combat-level-input" checked="${prevValueLevelInput['ignoreCombatLevel']}" /></span><span class="checkboxes noscroll">Krystilia Slayer Creatures: <input type="checkbox" class="noscroll krystilia-slayer-creatures-input" checked="${prevValueLevelInput['krystiliaSlayerCreatures']}" /></span><button class="noscroll calc-slayer-tasks-button" onclick="calculateSlayerTasks()">Calculate Doable Tasks</button></div>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='slayer-section slayer-section-1'></div>`);
+                let tooltipBase = `<span class="slayerlock-question">Slayer Locking <i class="fa-solid fa-question-circle question-help"></i></span>`;
+                $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class="slayer-locking-title">${tooltip.generate('slayerLockingTooltip', tooltipBase, 'slayerLockingTooltip', onMobile ? 'bottom' : 'right')}</div>`);
+                if (editingSlayerLock) {
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='noscroll slayer-header'>Slayer is currently <span id="slayer-locked-dropdown-container" class="slayer-locked-dropdown-container noscroll" onchange="slayerLockedChange()"><select id="slayer-locked-dropdown"><option ${!!tempSlayerLocked ? 'selected' : ''} value="locked">Locked</option><option ${!tempSlayerLocked ? 'selected' : ''} value="unlocked">Unlocked</option></select></span></div>`);
+                    !!tempSlayerLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='slayer-locking-data slayer-locking-level'><b>Slayer Level:</b> <input id="slayer-locked-level-input" type="number" min="1" max="99" onchange="slayerLockedChange()" value="${tempSlayerLocked['level'] || 1}"/></span></div>`);
+                    !!tempSlayerLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='slayer-locking-data slayer-locking-task'><b>Task:</b> <span id="slayer-locked-dropdown-container" class="slayer-locked-dropdown-container noscroll" onchange="slayerLockedChange()"><select id="slayer-locked-task-dropdown"></select></span></div>`);
+                    ['Select a task', 'Manually Locked', ...Object.keys(slayerTasks)].forEach((task) => {
+                        $('#slayer-locked-task-dropdown').append(`<option ${!!tempSlayerLocked && tempSlayerLocked.hasOwnProperty('monster') && tempSlayerLocked['monster'] === task ? 'selected' : ''} value="${task}">${task}</option>`);
+                    });
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='noscroll slayer-lock-container'><span class='noscroll slayer-lock-button' onclick='toggleEditSlayerLock()'><i class="fa-solid fa-circle-check"></i>Done Editing</span></div>`);
+                } else {
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='noscroll slayer-header'>Slayer is currently <b class='noscroll slayer-locked-status ${!!slayerLocked ? 'red' : 'green'}'>${!!slayerLocked ? '<i class="fa-solid fa-lock"></i>' : '<i class="fa-solid fa-unlock"></i>'} ${!!slayerLocked ? 'LOCKED' : 'UNLOCKED'}</b></div>`);
+                    !!slayerLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='slayer-locking-data slayer-locking-level'><b>Slayer Level:</b> <span>${slayerLocked['level']}</span></span></div>`);
+                    !!slayerLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='slayer-locking-data slayer-locking-task'><b>Task:</b> <span><a class='noscroll' href='${"https://oldschool.runescape.wiki/w/Slayer_task/" + encodeURI(slayerLocked['monster'].replace(/[!'()*]/g, escape))}' target='_blank'>${slayerLocked['monster'].replaceAll(/~/g, '').replaceAll(/\|/g, '')}</a></span> <span class='noscroll slayer-lock-map' onclick='showSlayerLockOnMap()'><i class="fa-solid fa-map" title="Show on map"></i></span></div>`);
+                    (testMode || !(viewOnly || inEntry || locked)) && $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-1`).append(`<div class='noscroll slayer-lock-container'><span class='noscroll slayer-lock-button' onclick='toggleEditSlayerLock()'><i class="fa-solid fa-edit"></i>Edit Slayer Lock</span></div>`);
+                }
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<hr class='slayer-section-split noscroll'>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='slayer-section slayer-section-2'></div>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-2`).append(`<div class='noscroll slayer-task-calc-title'>Slayer Task Calculator</div>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body .slayer-section-2`).append(`<div class='noscroll slayer-calc-container'><span class="noscroll"><span class="noscroll combat-level-label">Combat Level:</span> <input class="noscroll combat-level-input" value="${prevValueLevelInput['Combat']}" /></span><span class="noscroll"><span class="noscroll combat-level-label">Slayer Level:</span> <input class="noscroll slayer-level-input" value="${prevValueLevelInput['Slayer']}" /></span><br /><span class="checkboxes noscroll">Ignore Combat Level: <input type="checkbox" class="noscroll ignore-combat-level-input" checked="${prevValueLevelInput['ignoreCombatLevel']}" /></span><span class="checkboxes noscroll">Krystilia Slayer Creatures: <input type="checkbox" class="noscroll krystilia-slayer-creatures-input" checked="${prevValueLevelInput['krystiliaSlayerCreatures']}" /></span><button class="noscroll calc-slayer-tasks-button" onclick="calculateSlayerTasks()">Calculate Doable Tasks</button></div>`);
                 $('.combat-level-input').on('input', function(e) {
                     if (!e.target.value.match(/^[0-9]*$/i)) {
                         $(this).val(prevValueLevelInput['Combat']);
@@ -8869,32 +8820,27 @@ let openHighest2 = function() {
                     calculateSlayerTasks();
                 }
             } else if (combatStyle === 'Construction') {
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-header'>Mahogany Homes is currently <b class='noscroll construction-locked-status ${!!constructionLocked ? 'red' : 'green'}'>${!!constructionLocked ? '<i class="fas fa-lock"></i>' : '<i class="fas fa-unlock"></i>'} ${!!constructionLocked ? 'LOCKED' : 'UNLOCKED'}</b> ${!!constructionLocked ? '(' + `${constructionLocked['chunk'].replaceAll(/~/g, '').replaceAll(/\|/g, '')}` + ')' : ''}</div>`);
-                (testMode || !(viewOnly || inEntry || locked)) && !!constructionLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-unlock-container'><span class='noscroll construction-unlock-button' onclick='unlockConstruction()'><i class="fas fa-unlock"></i>Manually Unlock</span></div>`);
-                (testMode || !(viewOnly || inEntry || locked)) && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-lock-container'><span class='noscroll construction-lock-button' onclick='openConstructionLocked()'>${!!constructionLocked ? '<i class="fas fa-edit"></i>' : '<i class="fas fa-lock"></i>'}${!!constructionLocked ? 'Change Locked Chunk' : 'Lock Mahogany Homes'}</span></div>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-header'>Mahogany Homes is currently <b class='noscroll construction-locked-status ${!!constructionLocked ? 'red' : 'green'}'>${!!constructionLocked ? '<i class="fa-solid fa-lock"></i>' : '<i class="fa-solid fa-unlock"></i>'} ${!!constructionLocked ? 'LOCKED' : 'UNLOCKED'}</b> ${!!constructionLocked ? ` - ${constructionChunks[constructionLocked['chunk'].replaceAll(/~/g, '').replaceAll(/\|/g, '')]} (` + `${constructionLocked['chunk'].replaceAll(/~/g, '').replaceAll(/\|/g, '')}` + ')' : ''}</div>`);
+                (testMode || !(viewOnly || inEntry || locked)) && !!constructionLocked && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-unlock-container'><span class='noscroll construction-unlock-button' onclick='unlockConstruction()'><i class="fa-solid fa-unlock"></i>Manually Unlock</span></div>`);
+                (testMode || !(viewOnly || inEntry || locked)) && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll construction-lock-container'><span class='noscroll construction-lock-button' onclick='openConstructionLocked()'>${!!constructionLocked ? '<i class="fa-solid fa-edit"></i>' : '<i class="fa-solid fa-lock"></i>'}${!!constructionLocked ? 'Change Locked Chunk' : 'Lock Mahogany Homes'}</span></div>`);
             } else if (combatStyle === 'Quests') {
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fas fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="quest-question-outer"><span class="quest-question">What do the colors indicate? <i class="fas fa-question-circle"></i><span class="tooltiptext"><div>Quests in <span style="color:green">green</span> indicate a quest that you can complete within your chunks.</div><hr /><div>Quests in <span style="color:yellow">yellow</span> indicate a quest that can be started, but not completed within your chunks.</div><hr /><div>Quests in <span style="color:grey">grey</span> indicate a quest that cannot be started yet.</div></span></span></div>`);
-                Object.keys(chunkInfo['quests']).filter(quest => { return quest === 'break' || quest === 'break2' || questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) || (questFilterType ==='rollable' && rollableQuests.hasOwnProperty(quest)) }).forEach((quest) => {
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fa-solid fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`);
+                let tooltipBase = `<span class="quest-question">What do the colors indicate? <i class="fa-solid fa-question-circle question-help"></i></span>`;
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="quest-question-outer">${tooltip.generate('questsColorTooltip', tooltipBase, 'questsColorTooltip', onMobile ? 'bottom' : 'right')}</div>`);
+                Object.keys(chunkInfo['quests']).filter(quest => { return quest === 'break' || quest === 'break2' || questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) }).forEach((quest) => {
                     if (quest === 'break' || quest === 'break2') {
                         $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<hr class='noscroll' />`);
                     } else {
-                        $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`
-                            <div class='noscroll row${rollableQuests.hasOwnProperty(quest) ? ' rollable' : questProgress.hasOwnProperty(quest) ? (questProgress[quest] === 'Complete the quest' ? ' complete' : ' incomplete') : ''}'>
-                                <span class='noscroll quest-text internal-link' onclick="openQuestSteps('Quest', '~|${encodeForUrl(quest)}|~')">
-                                    ${quest.replaceAll(/~/g, '').replaceAll(/\|/g, '')}
-                                </span>
-                                ${(testMode || !(viewOnly || inEntry || locked)) && (chunkInfo['challenges'].hasOwnProperty('Quest') && chunkInfo['challenges']['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) && chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`].hasOwnProperty('XpReward') && Object.keys(chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`]['XpReward']).filter(skill => { return !skillNames.includes(skill) }).length > 0 && questProgress.hasOwnProperty(quest) && questProgress[quest] === 'Complete the quest') ? `<span class='noscroll xp-button${(!assignedXpRewards.hasOwnProperty('Quest') || !assignedXpRewards['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) || Object.keys(assignedXpRewards['Quest'][`~|${quest}|~ Complete the quest`]).includes('None')) ? ' unset' : ''}' onclick="openXpRewardModalWithFormat('Quest', '~|${encodeRFC5987ValueChars(quest)}|~ Complete the quest')">xp</span>` : ''}</div>`);
+                        $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row${questProgress.hasOwnProperty(quest) ? (questProgress[quest] === 'Complete the quest' ? ' complete' : ' incomplete') : ''}'><span class='noscroll quest-text internal-link' onclick="openQuestSteps('Quest', '~|${encodeForUrl(quest)}|~')">${quest.replaceAll(/~/g, '').replaceAll(/\|/g, '')}</span> ${!onMobile ? `<span class="quest-info-button" onclick="getQuestInfo('` + encodeRFC5987ValueChars(quest) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span>` : ''}${(testMode || !(viewOnly || inEntry || locked)) && (chunkInfo['challenges'].hasOwnProperty('Quest') && chunkInfo['challenges']['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) && chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`].hasOwnProperty('XpReward') && Object.keys(chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`]['XpReward']).filter(skill => { return !skillNames.includes(skill) }).length > 0 && questProgress.hasOwnProperty(quest) && questProgress[quest] === 'Complete the quest') ? `<span class='noscroll xp-button${(!assignedXpRewards.hasOwnProperty('Quest') || !assignedXpRewards['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) || Object.keys(assignedXpRewards['Quest'][`~|${quest}|~ Complete the quest`]).includes('None')) ? ' unset' : ''}' onclick="openXpRewardModalWithFormat('Quest', '~|${encodeRFC5987ValueChars(quest)}|~ Complete the quest')">xp</span>` : ''}</div>`);
                     }
                 });
-                if (Object.keys(chunkInfo['quests']).filter(quest => { return questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) || (questFilterType === 'rollable' && rollableQuests.hasOwnProperty(quest)) }).length === 0) {
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).empty().append(`<div class='highest-subtitle noscroll'>${combatStyle}</div><div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fas fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`).append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No quests ${questFilterType}</span></span></div>`);
+                if (Object.keys(chunkInfo['quests']).filter(quest => { return questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) }).length === 0) {
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).empty().append(`<div class='highest-subtitle noscroll'>${combatStyle}</div><div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fa-solid fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`).append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No quests ${questFilterType}</span></span></div>`);
                 }
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<button id="calcRollableQuests" class="calc-rollable-quests-btn" onclick='calculateRollableQuests()'>Calculate Rollable Quests</button>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<button class="view-quest-chunks-btn" onclick='viewAllQuestChunks()'>View All Quest Chunks</button>`);
             } else if (combatStyle === 'Diaries') {
                 rules['Combat Diary Tasks'] && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll cps'>Combat Achievement Points: ${combatPointTotal}</div>`);
-                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="diary-question-outer"><span class="diary-question">What do the colors indicate? <i class="fas fa-question-circle"></i><span class="tooltiptext"><div>Diary tiers in <span style="color:green">green</span> indicate a diary that you can complete within your chunks.</div><hr /><div>Diary tiers in <span style="color:yellow">yellow</span> indicate a diary that can be started, but not completed within your chunks.</div><hr /><div>Diary tiers in <span style="color:grey">grey</span> indicate a diary that cannot be started yet.</div></span></span></div>`);
+                let tooltipBase = `<span class="diary-question">What do the colors indicate? <i class="fa-solid fa-question-circle question-help"></i></span>`;
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="diary-question-outer">${tooltip.generate('diariesColorTooltip', tooltipBase, 'diariesColorTooltip', onMobile ? 'bottom' : 'right')}</div>`);
                 Object.keys(chunkInfo['diaries']).forEach((diary) => {
                     if (diary === 'Fossil Island Diary' && rules['Fossil Island Tasks']) {
                         $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<hr class='noscroll' />`);
@@ -8924,30 +8870,12 @@ let openHighest2 = function() {
                         prevValueLevelInput['ClueSteps'] = e.target.value || 0;
                         $(`.${combatStyle.replaceAll(' ', '_')}-body .row:not(.row-header)`).remove();
                         clueTiers.forEach((tier) => {
-                            let chance = 0;
-                            let baseChance = (numClueTasksPossible[tier.toLowerCase()] / numClueTasks[tier.toLowerCase()]) || 0;
-                            Object.keys(clueStepAmounts[tier]).forEach((numSteps) => {
-                                if (parseInt(prevValueLevelInput['ClueSteps']) >= parseInt(numSteps)) {
-                                    chance += clueStepAmounts[tier][numSteps];
-                                } else {
-                                    chance += Math.pow(baseChance, (parseInt(numSteps) - parseInt(prevValueLevelInput['ClueSteps']))) * clueStepAmounts[tier][numSteps];
-                                }
-                            });
-                            $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll clue-tier'><img class='noscroll tier-icon' src='./resources/${tier}_clue.png' title='${tier}' />${tier} <span onclick="openClueChunks('${tier.toLowerCase()}')"><i class="clue-info-icon fas fa-info-circle"></i></span></span></span><span class='noscroll clue-possible'>${numClueTasksPossible[tier.toLowerCase()]} / ${numClueTasks[tier.toLowerCase()]} (${Math.round((baseChance * 100) * 100) / 100}%) <span onclick="openDoableClueSteps('${tier.toLowerCase()}')"><i class="clue-info-icon fas fa-info-circle"></i></span></span><span class='noscroll clue-percent'> ${(Math.round((chance * 100) * 100) / 100).toLocaleString(undefined, {minimumIntegerDigits: 2, minimumFractionDigits: 2})}%</span></div>`);
+                            $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(calcClueChances(tier));
                         });
                     }
                 });
                 clueTiers.forEach((tier) => {
-                    let chance = 0;
-                    let baseChance = (numClueTasksPossible[tier.toLowerCase()] / numClueTasks[tier.toLowerCase()]) || 0;
-                    Object.keys(clueStepAmounts[tier]).forEach((numSteps) => {
-                        if (parseInt(prevValueLevelInput['ClueSteps']) >= parseInt(numSteps)) {
-                            chance += clueStepAmounts[tier][numSteps];
-                        } else {
-                            chance += Math.pow(baseChance, parseInt(numSteps)) * clueStepAmounts[tier][numSteps];
-                        }
-                    });
-                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row'><span class='noscroll clue-tier'><img class='noscroll tier-icon' src='./resources/${tier}_clue.png' title='${tier}' />${tier} <span onclick="openClueChunks('${tier.toLowerCase()}')"><i class="clue-info-icon fas fa-info-circle"></i></span></span></span><span class='noscroll clue-possible'>${numClueTasksPossible[tier.toLowerCase()]} / ${numClueTasks[tier.toLowerCase()]} (${Math.round((baseChance * 100) * 100) / 100}%) <span onclick="openDoableClueSteps('${tier.toLowerCase()}')"><i class="clue-info-icon fas fa-info-circle"></i></span></span><span class='noscroll clue-percent'> ${(Math.round((chance * 100) * 100) / 100).toLocaleString(undefined, {minimumIntegerDigits: 2, minimumFractionDigits: 2})}%</span></div>`);
+                    $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(calcClueChances(tier));
                 });
             } else if (combatStyle === 'Shooting Stars') {
                 $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row row-header'><span class='noscroll region-table-header'>Region</span><span class='noscroll sites-table-header'>Possible Sites</span></div>`);
@@ -8969,144 +8897,10 @@ let openHighest2 = function() {
         $('.style-body').hide();
         $(`.${highestTab2}-button`).addClass('active-tab');
         $(`.${highestTab2}-body`).show();
-        $('#myModal12_2').show();
+        $('#highest2Modal').show();
         modalOutsideTime = Date.now();
-        document.getElementById('highest2-data').scrollTop = 0;
+        !notScrollTop && (document.getElementById('highest2-data').scrollTop = 0);
     }
-}
-
-let calculateRollableQuests = function(rolledQuest = null) {
-    $('#calcRollableQuests').css({ 'opacity': 0, 'cursor': 'default' }).prop('disabled', true).addClass('disabled');
-    rollableQuests = {};
-    queuedRollableQuests = [];
-    Object.entries(rollableQuestWorkers).forEach(([quest, worker]) => {
-        worker.terminate();
-        delete rollableQuestWorkers[quest];
-    });
-    Object.keys(chunkInfo['quests']).forEach(quest => {
-        if (quest !== 'break' && quest !== 'break2' && quest != rolledQuest && questProgress[quest] !== "Complete the quest") {
-            calcRollableQuest(quest, rolledQuest);
-        }
-    });
-}
-
-let getAllQuestChunks = function() {
-    let allChunks = {}
-    Object.keys(chunkInfo['quests']).forEach(quest => {
-        const chunksString = chunkInfo['quests'][quest];
-        const chunks = chunksString.split(', ');
-        chunks.forEach(chunk => {
-            if (parseInt(chunk)) {
-                if (!allChunks[chunk]) {
-                    allChunks[chunk] = chunk;
-                }
-            } else {
-                Object.entries(chunkInfo['chunks']).forEach(([_, info]) => {
-                    info.Name === chunk && !!info['Connect'] && Object.keys(info['Connect']).forEach(entranceChunk => {
-                        const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)]['Nickname'];
-                        if (aboveground && checkIfValidAbovegroundConnection(info.Name, entranceChunk) && !allChunks[entranceChunk]) {
-                            allChunks[entranceChunk] = entranceChunk;
-                        }
-                    });
-                });
-            }
-        });
-
-        getAdditionalQuestChunks(quest).forEach(chunk => {
-            if (!allChunks[chunk]) {
-                allChunks[chunk] = chunk;
-            }
-        });
-    });
-    return allChunks;
-}
-
-let viewAllQuestChunks = function() {
-    tempChunks['questHighlight'] = getAllQuestChunks();
-    closeQuestSteps();
-    closeHighest2();
-}
-
-let viewQuestChunks = function(encodedQuest) {
-    const quest = decodeObject(encodedQuest).replace('#', '/');
-    tempChunks['questHighlight'] = {};
-    const chunksString = chunkInfo['quests'][quest];
-    const chunks = chunksString.split(', ');
-    chunks.forEach(chunk => {
-        if (parseInt(chunk)) {
-            if (!tempChunks['questHighlight'][chunk]) {
-                tempChunks['questHighlight'][chunk] = chunk;
-            }
-        } else {
-            Object.entries(chunkInfo['chunks']).forEach(([_, info]) => {
-                info.Name === chunk && !!info['Connect'] && Object.keys(info['Connect']).forEach(entranceChunk => {
-                    const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)]['Nickname'];
-                    if (aboveground && checkIfValidAbovegroundConnection(info.Name, entranceChunk) && !tempChunks['questHighlight'][entranceChunk]) {
-                        tempChunks['questHighlight'][entranceChunk] = entranceChunk;
-                    }
-                });
-            });
-        }
-    });
-
-    getAdditionalQuestChunks(quest).forEach(chunk => {
-        tempChunks['questHighlight'][chunk] = chunk;
-    }); 
-    closeQuestSteps();
-    closeHighest2();
-
-    $('.pick-quest').hide();
-    // $('.unlock-chunks').show().click(() => {
-    //     $('.pick-quest').show();
-    //     $('.unlock-chunks').hide().off('click'); 
-    //     if (!!tempChunks['questHighlight']) {
-    //         delete tempChunks['questHighlight'];
-    //     }
-    //     pickQuestCanvas(quest);
-    // });
-}
-
-let lockAllChunks = function() {
-    tempChunks['unlocked'] = {};
-    setData();
-    drawCanvas();
-}
-               
-let getAdditionalQuestChunks = function(quest) {
-    switch (quest) {
-        case 'Dragon Slayer I': return ['11315']
-        case 'Dragon Slayer II': return ['11821', '13620', '13621', '13876', '13877', '15164']
-        case 'The Restless Ghost': return ['12849']
-        case 'Client of Kourend': return ['5944']
-        case 'The Ascent of Arceuus': return ['5178']   
-        case 'The Tourist Trap': return ['12847']
-        case 'Nature Spirit': return ['13619']
-        case 'Darkness of Hallowvale': return ['14388']
-        case 'Sins of the Father': return ['14134', '14643', '14644', '14900']
-        case 'A Kingdom Divided': return ['5688', '5692', '6972']
-        case 'Troll Romance': return ['11061']
-        case 'My Arm\'s Big Adventure': return ['10547', '11058']
-        case 'Cabin Fever': return ['14894']
-        case 'Wanted!': return ['11062', '12596']
-        case 'Curse of the Empty Lord': return ['9526', '11316', '11835', '12082', '12084', '12086', '12089', '12092', '12093', '12342', '12337', '12590', '12601', '13117', '13623']
-        case 'Enter the Abyss': return ['9525', '10288', '10547']
-        case 'The Eyes of Glouphrie': return ['9527']
-        case 'The Golem': return ['13617']
-        case 'Monkey Madness I': return ['10794']
-        case 'Song of the Elves': return ['10548']
-        case 'Mage Arena II': return ['12860']
-        case 'Bone Voyage': return ['14907']
-        case 'Skippy and the Mogres': return ['11824']
-        case 'Rag and Bone Man II': return ['13615']
-        default: return []
-    }
-}
-
-let checkIfValidAbovegroundConnection = function(undergroundChunk, abovegroundChunk) {
-    return undergroundChunk === "Zanaris" ? false
-        : undergroundChunk === "Taverley Dungeon" && abovegroundChunk == "11317" ? false
-        : undergroundChunk === "Keldagrim" && abovegroundChunk == "11066" ? false
-        : true;
 }
 
 // Changes what the quests are filtered by
@@ -9117,12 +8911,13 @@ let filterQuests = function(opt) {
 
 // Opens the add passive skill modal
 let openPassiveModal = function(skill) {
+    modal.generate('passiveLevelModal', onMobile);
     passiveSkillModalOpen = true;
     $('#passive-skill-input').val((!!passiveSkill && passiveSkill.hasOwnProperty(skill)) ? passiveSkill[skill] : 1);
     $('#max-skill-input').val((!!maxSkill && maxSkill.hasOwnProperty(skill)) ? maxSkill[skill] : 99);
     $('.passive-skill-name').text(skill);
     $('#passive-skill-data').html(`<div><div class="passive-skill-cancel" onclick="addPassiveSkill(true)">Cancel</div><div class="passive-skill-proceed disabled" onclick="addPassiveSkill(false, '${skill}')">Save Levels</div></div>`);
-    $('#myModal28').show();
+    $('#passiveLevelModal').show();
     $('#passive-skill-input').focus();
 }
 
@@ -9132,7 +8927,7 @@ let passiveLockedChange = function() {
     let val2 = $('#max-skill-input').val();
     if (!!val && !isNaN(parseInt(val)) && parseInt(val) >= 0 && parseInt(val) <= 99 && parseInt(val) % 1 === 0 && !!val2 && !isNaN(parseInt(val2)) && parseInt(val2) >= 0 && parseInt(val2) <= 99 && parseInt(val2) % 1 === 0) {
         $('.passive-skill-proceed').removeClass('disabled');
-    } else { 
+    } else {
         $('.passive-skill-proceed').addClass('disabled');
     }
 }
@@ -9140,19 +8935,18 @@ let passiveLockedChange = function() {
 // Adds passive skill
 let addPassiveSkill = function(close, skill) {
     if (close) {
-        $('#myModal28').hide();
+        $('#passiveLevelModal').remove();
         passiveSkillModalOpen = false;
     } else {
+        let passiveLevelChanged = false;
+        let maxLevelChanged = false;
         let level = !!$('#passive-skill-input').val() ? parseInt($('#passive-skill-input').val()) : NaN;
         if (!isNaN(level) && level >= 0 && level <= 99 && level % 1 === 0) {
             if (!passiveSkill) {
                 passiveSkill = {};
             }
             passiveSkill[skill] = level;
-            calcCurrentChallengesCanvas(true);
-            setData();
-            $('#myModal28').hide();
-            passiveSkillModalOpen = false;
+            passiveLevelChanged = true;
         }
         let level2 = !!$('#max-skill-input').val() ? parseInt($('#max-skill-input').val()) : NaN;
         if (!isNaN(level2) && level2 >= 0 && level2 <= 99 && level2 % 1 === 0) {
@@ -9160,9 +8954,16 @@ let addPassiveSkill = function(close, skill) {
                 maxSkill = {};
             }
             maxSkill[skill] = level2;
+            maxLevelChanged = true;
+        }
+        if (passiveLevelChanged || maxLevelChanged) {
+            if (passiveLevelChanged && skill === 'Slayer' && !!slayerLocked && slayerLocked.hasOwnProperty('level')) {
+                slayerLocked['level'] = level;
+                openHighest2(true);
+            }
             calcCurrentChallengesCanvas(true);
             setData();
-            $('#myModal28').hide();
+            $('#passiveLevelModal').remove();
             passiveSkillModalOpen = false;
         }
     }
@@ -9172,19 +8973,24 @@ let addPassiveSkill = function(close, skill) {
 let unlockSlayer = function() {
     slayerLocked = null;
     setData();
-    calcCurrentChallengesCanvas(true);
-    openHighest2();
+    calcCurrentChallengesCanvas(true, !highest2ModalOpen);
+    highest2ModalOpen && openHighest2();
 }
 
 // Checks if slayer locked monster is unlocked
 let checkSlayerLocked = function() {
     if (!!slayerLocked && !!slayerTasks && slayerTasks.hasOwnProperty(slayerLocked['monster'])) {
         !!slayerTasks[slayerLocked['monster']] && Object.keys(slayerTasks[slayerLocked['monster']]).forEach((monster) => {
-            if (!!baseChunkData['monsters'] && baseChunkData['monsters'].hasOwnProperty(monster)) {
+            if (!!baseChunkData['monsters'] && baseChunkData['monsters'].hasOwnProperty(monster) && (!chunkInfo['slayerMonsters'].hasOwnProperty(monster) || chunkInfo['slayerMonsters'][monster] <= slayerLocked['level'])) {
                 unlockSlayer();
                 return;
             }
         });
+        let slayerMethods = checkPrimaryMethod('Slayer', globalValids, baseChunkData, true);
+        if (Object.keys(slayerMethods).filter((name) => !name.includes('Receive a Slayer assignment from ') && name !== 'Passive Leveling' && name !== 'Quest Xp Rewards' && name !== 'Manually added skill').length > 0) {
+            unlockSlayer();
+            return;
+        }
     }
 }
 
@@ -9192,8 +8998,8 @@ let checkSlayerLocked = function() {
 let unlockConstruction = function() {
     constructionLocked = null;
     setData();
-    calcCurrentChallengesCanvas(true);
-    openHighest2();
+    calcCurrentChallengesCanvas(true, !highest2ModalOpen);
+    highest2ModalOpen && openHighest2();
 }
 
 // Checks if construction locked chunk for Mahogany Homes is unlocked
@@ -9202,6 +9008,70 @@ let checkConstructionLocked = function() {
         unlockConstruction();
         return;
     }
+}
+
+// Submits questchunks modal
+let addQuestChunk = function(close) {
+    if (close) {
+        $('#missingQuestModal').remove();
+        questChunksModalOpen = false;
+        questChunksQuestTasks = [];
+    } else {
+        if (questChunksQuestTasks.length > 0) {
+            if (!manualTasks) {
+                manualTasks = {};
+            }
+            if (!manualTasks['Quest']) {
+                manualTasks['Quest'] = {};
+            }
+            questChunksQuestTasks.forEach((quest) => {
+                manualTasks['Quest'][quest] = true;
+            });
+            calcCurrentChallengesCanvas(true, true);
+            setData();
+        }
+        $('#missingQuestModal').remove();
+        questChunksModalOpen = false;
+    }
+}
+
+// Checks if any unlocked chunks/sections are in questSections and their respective quest isn't completed/completable
+let checkQuestChunks = function() {
+    !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter((chunk) => chunkInfo['questSections'].hasOwnProperty(chunk) || unlockedSections.hasOwnProperty(chunk)).some((chunk) => {
+        let questInvalid = false;
+        let missingQuests = [];
+        let chunkSection;
+        if (chunkInfo['questSections'].hasOwnProperty(chunk)) {
+            missingQuests = chunkInfo['questSections'][chunk].filter((quest) => !globalValids.hasOwnProperty('Quest') || !globalValids['Quest'].hasOwnProperty(quest) || (backlog.hasOwnProperty('Quest') && backlog['Quest'].hasOwnProperty(quest)));
+            if (missingQuests.length > 0) {
+                questInvalid = true;
+            }
+        } else if (unlockedSections.hasOwnProperty(chunk)) {
+            Object.keys(unlockedSections[chunk]).filter((section) => unlockedSections[chunk][section] && chunkInfo['questSections'].hasOwnProperty(chunk + '-' + section)).some((section) => {
+                missingQuests = chunkInfo['questSections'][chunk + '-' + section].filter((quest) => !globalValids.hasOwnProperty('Quest') || !globalValids['Quest'].hasOwnProperty(quest) || (backlog.hasOwnProperty('Quest') && backlog['Quest'].hasOwnProperty(quest)));
+                if (missingQuests.length > 0) {
+                    questInvalid = true;
+                    chunkSection = section;
+                    return true;
+                }
+            });
+        }
+        if (questInvalid) {
+            modal.generate('missingQuestModal', onMobile);
+            questChunksModalOpen = true;
+            questChunksQuestTasks = [];
+            let chunkName = chunkInfo['chunks'][chunk].hasOwnProperty('Nickname') ? `${chunkInfo['chunks'][chunk]['Nickname']} (${chunk}${!!chunkSection ? ` - Section ${chunkSection}` : ''})` : `${chunk}${!!chunkSection ? ` - Section ${chunkSection}` : ''}`;
+            $('#questchunks-body-inner').empty();
+            $('#questchunks-body-inner').append(`<div class="questchunks-prerow noscroll">${chunkName}</div>`);
+            missingQuests.forEach((quest) => {
+                $('#questchunks-body-inner').append(`<div class="questchunks-row noscroll">${quest.split('|~').join(':').split('~|').join('')}</div>`);
+                questChunksQuestTasks.push(quest);
+            });
+            $('#questchunks-data').html('<div><div class="questchunks-cancel" onclick="addQuestChunk(true)">Exit</div><div class="questchunks-proceed" onclick="addQuestChunk()">Yes, add quest(s) to my map</div></div>');
+            $('#missingQuestModal').show();
+            return true;
+        }
+    });
 }
 
 // Calculated doable vs assignable slayer tasks from all reachable slayer masters
@@ -9219,7 +9089,7 @@ let calculateSlayerTasks = function() {
         'Duradel': 'Receive a Slayer assignment from ~|Duradel|~ in Shilo Village'
     };
     $(`.Slayer-body .row, .Slayer-body .slayer-table-wrapper`).remove();
-    $(`.Slayer-body`).append(`<div class='noscroll slayer-table-wrapper'></div>`);
+    $(`.Slayer-body .slayer-section-2`).append(`<div class='noscroll slayer-table-wrapper'></div>`);
     $(`.Slayer-body .slayer-table-wrapper`).append(`<div class='noscroll row row-header'><span class='noscroll master-table-header'>Slayer Master</span><span class='noscroll tasks-table-header'>Possible Tasks</span><span class='noscroll info-table-header'>Info</span></div>`);
     prevValueLevelInput['Combat'] = ((prevValueLevelInput['Combat'] || 3) > 126) ? 126 : (((prevValueLevelInput['Combat'] || 3) < 3) ? 3 : (prevValueLevelInput['Combat'] || 3));
     prevValueLevelInput['Slayer'] = ((prevValueLevelInput['Slayer'] || 1) > 99) ? 99 : (((prevValueLevelInput['Slayer'] || 1) < 1) ? 1 : (prevValueLevelInput['Slayer'] || 1));
@@ -9234,7 +9104,7 @@ let calculateSlayerTasks = function() {
         if (!assignableSlayerTasks[master]) {
             assignableSlayerTasks[master] = {};
         }
-        Object.keys(chunkInfo['slayerMasterTasks'][master]).forEach((monster) => {
+        Object.keys(chunkInfo['slayerMasterTasks'][master]).sort().forEach((monster) => {
             let monsterDetails = chunkInfo['slayerMasterTasks'][master][monster];
             let isDoable = true;
             let isAssignable = true;
@@ -9305,16 +9175,19 @@ let calculateSlayerTasks = function() {
                 assignableSlayerTasks[master][monster] = null;
             }
         });
-        $(`.Slayer-body .slayer-table-wrapper`).append(`<div class='noscroll row'><span class='noscroll slayer-master'>${master}</span><span class='noscroll slayer-task'>${Object.values(assignableSlayerTasks[master]).filter(el => { return el }).length} / ${Object.values(assignableSlayerTasks[master]).filter(el => { return el !== null }).length} (${(Math.round(((doableWeight/assignableWeight) * 100) * 100) / 100) || 0}% weighted)</span><span class='noscroll slayer-info'><span onclick="openSlayerMasterInfo('${master}')"><i class="slayer-info-icon fas fa-info-circle"></i></span></span></div>`);
+        $(`.Slayer-body .slayer-table-wrapper`).append(`<div class='noscroll row'><span class='noscroll slayer-master'>${master}</span><span class='noscroll slayer-task'>${Object.values(assignableSlayerTasks[master]).filter(el => { return el }).length} / ${Object.values(assignableSlayerTasks[master]).filter(el => { return el !== null }).length} (${(Math.round(((doableWeight/assignableWeight) * 100) * 100) / 100) || 0}% weighted)</span><span class='noscroll slayer-info'><span onclick="openSlayerMasterInfo('${master}')"><i class="slayer-info-icon fa-solid fa-info-circle"></i></span></span></div>`);
     });
     setData();
 }
 
 // Shows specific task info on the given slayer master
 let openSlayerMasterInfo = function(master) {
+    modal.generate('slayerMasterInfoModal', onMobile);
     slayerMasterInfoModalOpen = true;
     $('.slayermasterinfo-data').empty();
     $('.slayermasterinfo-title').text(master);
+    let tooltipBase = `<span class="slayermasterinfo-question">What do the colors indicate? <i class="fa-solid fa-question-circle question-help"></i></span>`;
+    $('.slayermasterinfo-subtitle').html(`${tooltip.generate('slayerColorTooltip', tooltipBase, 'slayerColorTooltip', onMobile ? 'bottom' : 'right')}`);
     Object.keys(assignableSlayerTasks[master]).forEach((monster) => {
         if (monster.includes(' - ')) {
             $('.slayermasterinfo-data').append(`<div class="noscroll results ${assignableSlayerTasks[master][monster]}"><a class='noscroll link' href='https://oldschool.runescape.wiki/w/Slayer_task/${monster.split(' - ')[0]}' target='_blank'>${monster.split(' - ')[0]}</a> - <a class='noscroll link' href="https://oldschool.runescape.wiki/w/${encodeForUrl(monster.split(' - ')[1])}" target='_blank'>${monster.split(' - ')[1]}</a></div>`);
@@ -9322,12 +9195,13 @@ let openSlayerMasterInfo = function(master) {
             $('.slayermasterinfo-data').append(`<div class="noscroll results ${assignableSlayerTasks[master][monster]}"><a class='noscroll link' href='https://oldschool.runescape.wiki/w/Slayer_task/${monster}' target='_blank'>${monster}</a></div>`);
         }
     });
-    $('#myModal32').show();
+    $('#slayerMasterInfoModal').show();
     document.getElementById('slayermasterinfo-data').scrollTop = 0;
 }
 
 // Shows any doable clue steps of the given tier
 let openDoableClueSteps = function(tier) {
+    modal.generate('doableClueStepsModal', onMobile);
     doableClueStepsModalOpen = true;
     $('.doablecluesteps-data').empty();
     $('.doablecluesteps-title').text(tier.charAt(0).toUpperCase() + tier.slice(1) + ' Clue Steps:');
@@ -9342,12 +9216,13 @@ let openDoableClueSteps = function(tier) {
     if (possibleClueTasks[tier].length === 0) {
         $('.doablecluesteps-data').append(`<div class="noscroll no-results">No doable steps</div>`);
     }
-    $('#myModal33').show();
+    $('#doableClueStepsModal').show();
     document.getElementById('doablecluesteps-data').scrollTop = 0;
 }
 
 // Shows all chunks needed for the given clue tier
 let openClueChunks = function(tier) {
+    modal.generate('clueChunksModal', onMobile);
     clueChunksModalOpen = true;
     $('.cluechunks-data').empty();
     $('.cluechunks-title').text(tier.charAt(0).toUpperCase() + tier.slice(1) + ' Chunks:');
@@ -9372,14 +9247,15 @@ let openClueChunks = function(tier) {
         }
     });
     $('.cluechunks-subtitle').text('(' + doableChunks + '/' + Object.keys(chunkInfo['clues'][tier]).length + ')');
-    $('#myModal34').show();
+    $('#clueChunksModal').show();
     document.getElementById('cluechunks-data').scrollTop = 0;
 }
 
 // Opens the add equipment modal
 let addEquipment = function() {
+    modal.generate('addEquipmentModal', onMobile);
     addEquipmentModalOpen = true;
-    $('#myModal15').show();
+    $('#addEquipmentModal').show();
     modalOutsideTime = Date.now();
     $('#searchAddEquipment').val('').focus();
     searchAddEquipment();
@@ -9421,8 +9297,9 @@ let addManualEquipment = function(equip) {
 
 // Opens the backlog sources modal
 let backlogSources = function() {
+    modal.generate('backlogSourcesModal', onMobile);
     backlogSourcesModalOpen = true;
-    $('#myModal17').show();
+    $('#backlogSourcesModal').show();
     modalOutsideTime = Date.now();
     $('#searchBacklogSources').val('').focus();
     $('.backlog-sources-searchcontainer span input').prop('checked', filterByCheckedSources);
@@ -9468,7 +9345,7 @@ let searchBacklogSources = function() {
         tempValid = false;
         Object.keys(localChunkData['objects']).filter(object => !object.includes('^') && object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '').toLowerCase().includes(searchTemp) && (!filterByCheckedSources || !!backloggedSources['objects'])).length > 0 && $('.backlog-sources-data').append(`<div class="search-header header-objects noscroll"><b class="noscroll">Objects</b></div>`);
         Object.keys(localChunkData['objects']).filter(object => !object.includes('^') && object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '').toLowerCase().includes(searchTemp) && (!filterByCheckedSources || (!!backloggedSources['objects'] && !!backloggedSources['objects'][object]))).length > 0 && Object.keys(localChunkData['objects']).filter(object => !object.includes('^') && object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '').toLowerCase().includes(searchTemp) && (!filterByCheckedSources || (!!backloggedSources['objects'] && !!backloggedSources['objects'][object]))).sort().forEach((object) => {
-            $('.backlog-sources-data').append(`<div class="search-sources-result noscroll"><span class='noscroll'><input class="noscroll" ${!!backloggedSources && !!backloggedSources['objects'] && !!backloggedSources['objects'][object] && "checked"} type="checkbox" onclick="backlogManualSource('objects' , '${encodeRFC5987ValueChars(object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, ''))}')" /><a class='noscroll' href='${"https://oldschool.runescape.wiki/w/" + encodeURI(object.replace(/[!'()*]/g, escape))}' target='_blank'>${object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '')}</a></span></div>`);
+            $('.backlog-sources-data').append(`<div class="search-sources-result noscroll"><span class='noscroll'><input class="noscroll" ${!!backloggedSources && !!backloggedSources['objects'] && !!backloggedSources['objects'][object] && "checked"} type="checkbox" onclick="backlogManualSource('objects' , '${encodeRFC5987ValueChars(object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, ''))}')" /><a class='noscroll' href='${"https://oldschool.runescape.wiki/w/" + encodeForUrl(object.replace(/[!'()*]/g, escape))}' target='_blank'>${object.replaceAll(/~/g, '').replaceAll(/\|/g, '').replaceAll(/\*/g, '')}</a></span></div>`);
             tempValid = true;
         });
         if (!tempValid) {
@@ -9516,16 +9393,17 @@ let backlogManualSource = function(category, source) {
     let backlogArr = setupBacklogArr();
     $('.panel-backlog').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
     $('.panel-backlog > i').css('line-height', '');
-    (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fas fa-archive"></i>Backlog Sources</span></div>`);
+    (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fa-solid fa-archive"></i>Backlog Sources</span></div>`);
     $('.panel-backlog').append(...backlogArr);
 }
 
 // Opens the sticker menu
 let openStickers = function(id) {
     if (signedIn || testMode) {
+        modal.generate('stickerModal', onMobile);
         stickerModalOpen = true;
         $('.sticker-data').empty();
-        $('#myModal16').show();
+        $('#stickerModal').show();
         modalOutsideTime = Date.now();
         document.getElementById('sticker-data').scrollTop = 0;
         let chunkNickname = chunkInfo['chunks'].hasOwnProperty(id) ? chunkInfo['chunks'][id]['Nickname'] + ' ' : '';
@@ -9535,9 +9413,9 @@ let openStickers = function(id) {
         stickerChoices.forEach((sticker) => {
             let stickerName = sticker.split('-alt').join('').split('-').join(' ');
             if (sticker !== 'unset') {
-                $('.sticker-data').append(`<span style='color:${$('.sticker-color-picker').val()}' class='noscroll sticker-option-container color-sticker${$('.sticker-color-picker').val() !== '#000000' ? ' black-outline' : ''} ${sticker}-tag' title='${stickerName.charAt(0).toUpperCase() + stickerName.slice(1)}' onclick="setSticker('${id}', '${sticker}')"><i class="noscroll fas fa-${sticker}" style="transform: scaleX(-1)"></i></span>`);
+                $('.sticker-data').append(`<span style='color:${$('.sticker-color-picker').val()}' class='noscroll sticker-option-container color-sticker${$('.sticker-color-picker').val() !== '#000000' ? ' black-outline' : ''} ${sticker}-tag' title='${stickerName.charAt(0).toUpperCase() + stickerName.slice(1)}' onclick="setSticker('${id}', '${sticker}')"><i class="noscroll fa-solid fa-${sticker}" style="transform: scaleX(-1)"></i></span>`);
             } else {
-                $('.sticker-data').append(`<span class='noscroll sticker-option-container black-outline unset-option' title='${stickerName.charAt(0).toUpperCase() + stickerName.slice(1)}' onclick="setSticker('${id}', '${sticker}')"><i class="noscroll fas fa-ban" style="transform: scaleX(-1)"></i></span>`);
+                $('.sticker-data').append(`<span class='noscroll sticker-option-container black-outline unset-option' title='${stickerName.charAt(0).toUpperCase() + stickerName.slice(1)}' onclick="setSticker('${id}', '${sticker}')"><i class="noscroll fa-solid fa-ban" style="transform: scaleX(-1)"></i></span>`);
             }
         });
         $('.sticker-data').append(`<div class='noscroll sticker-data-subheader'>OSRS Stickers</div>`);
@@ -9700,21 +9578,30 @@ let decodeObject = function(obj) {
     } else {
         outputObj = {};
         let newKey;
+        let newValue;
         Object.keys(obj).forEach((key) => {
-            if (typeof key === 'string') {
-                newKey = decodeQueryParam(key);
-            } else {
-                newKey = key;
+            newKey = key;
+            if (newKey.includes('t_')) {
+                if (!tasksMapReverse.hasOwnProperty(newKey)) return;
+                newKey = tasksMapReverse[newKey];
+            }
+            if (typeof newKey === 'string') {
+                newKey = decodeQueryParam(newKey);
             }
             if (newKey.includes('*fb*_')) {
                 newKey = newKey.split('*fb*_')[1];
             }
-            if (typeof obj[key] === 'object') {
-                outputObj[newKey] = decodeObject(obj[key]);
-            } else if (typeof obj[key] === 'string') {
-                outputObj[newKey] = decodeQueryParam(obj[key]);
+            newValue = obj[key];
+            if (typeof newValue === 'object') {
+                outputObj[newKey] = decodeObject(newValue);
+            } else if (typeof newValue === 'string') {
+                if (newValue.includes('t_')) {
+                    if (!tasksMapReverse.hasOwnProperty(newValue)) return;
+                    newValue = tasksMapReverse[newValue];
+                }
+                outputObj[newKey] = decodeQueryParam(newValue);
             } else {
-                outputObj[newKey] = obj[key];
+                outputObj[newKey] = newValue;
             }
         });
     }
@@ -9723,22 +9610,23 @@ let decodeObject = function(obj) {
 
 // Opens the methods modal
 let viewPrimaryMethodsOrTasks = function(skill, showTasks) {
+    modal.generate('methodsModal', onMobile);
     methodsModalOpen = true;
     $('.methods-data').empty();
     if (showTasks) {
         let completedNum = checkedAllTasks.hasOwnProperty(skill) ? Math.min(Object.keys(checkedAllTasks[skill]).filter(task => globalValids[skill].hasOwnProperty(task) && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task))).length, Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length) : 0;
-        $('.methods-topbar').html(`${skill} Tasks <span class='noscroll ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span><i class="manual-close pic fas fa-times noscrollhard" onclick="closeMethods()"></i>`);
+        $('.methods-topbar').html(`${skill} Tasks <span class='noscroll ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span><i class="manual-close pic fa-solid fa-times noscrollhard" onclick="closeMethods()"></i>`);
         !!globalValids[skill] && Object.keys(globalValids[skill]).sort(function(a, b) { return globalValids[skill][a] - globalValids[skill][b] }).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).forEach((task) => {
-            $('.methods-data').append(`<div class='noscroll skill-method'><span><input class="noscroll" ${checkedAllTasks[skill] && checkedAllTasks[skill][task] && "checked"} ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''} type="checkbox" onclick="checkOffAllTask('${skill}', '${encodeRFC5987ValueChars(task)}')" /></span><span class='skill-method-text'>[${globalValids[skill][task]}]: ${task.includes('~') ? `${task.replaceAll('*', '').split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((task.replaceAll('*', '').split('|')[1]))}" target="_blank">${task.replaceAll('*', '').split('~')[1].split('|').join('')}</a>${task.replaceAll('*', '').split('~')[2]}` : `${task.replaceAll('~', '').replaceAll('|', '').replaceAll('*', '')}`} ${chunkInfo['challenges'][skill].hasOwnProperty(task) ? `<span class='noscroll details-info' onclick="showDetails('${encodeRFC5987ValueChars(task)}', '${skill}', '')"><i class="challenge-icon fas fa-info-circle noscroll"></i></span></span>` : ''}</div>`);
+            $('.methods-data').append(`<div class='noscroll skill-method'><span><input class="noscroll" ${checkedAllTasks[skill] && checkedAllTasks[skill][task] && "checked"} ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''} type="checkbox" onclick="checkOffAllTask('${skill}', '${encodeRFC5987ValueChars(task)}')" /></span><span class='skill-method-text'>[${globalValids[skill][task]}]: ${task.includes('~') ? `${task.replaceAll('*', '').split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((task.replaceAll('*', '').split('|')[1]))}" target="_blank">${task.replaceAll('*', '').split('~')[1].split('|').join('')}</a>${task.replaceAll('*', '').split('~')[2]}` : `${task.replaceAll('~', '').replaceAll('|', '').replaceAll('*', '')}`} ${chunkInfo['challenges'][skill].hasOwnProperty(task) ? `<span class='noscroll details-info' onclick="showDetails('${encodeRFC5987ValueChars(task)}', '${skill}', '')"><i class="challenge-icon fa-solid fa-info-circle noscroll"></i></span></span>` : ''}</div>`);
         });
     } else {
-        $('.methods-topbar').html(`<i class="manual-close pic fas fa-times noscrollhard" onclick="closeMethods()"></i>`);
+        $('.methods-topbar').html(`<i class="manual-close pic fa-solid fa-times noscrollhard" onclick="closeMethods()"></i>`);
         let methods = checkPrimaryMethod(skill, globalValids, baseChunkData, true);
         Object.keys(methods).sort(function(a, b) { return methods[a] - methods[b] }).forEach((method) => {
-            $('.methods-data').append(`<div class='noscroll skill-method'><span>[${methods[method]}]: ${method.includes('~') ? `${method.replaceAll('*', '').split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((method.replaceAll('*', '').split('|')[1]))}" target="_blank">${method.replaceAll('*', '').split('~')[1].split('|').join('')}</a>${method.replaceAll('*', '').split('~')[2]}` : `${method.replaceAll('~', '').replaceAll('|', '').replaceAll('*', '')}`} ${chunkInfo['challenges'][skill].hasOwnProperty(method) ? `<span class='noscroll details-info' onclick="showDetails('${encodeRFC5987ValueChars(method)}', '${skill}', '')"><i class="challenge-icon fas fa-info-circle noscroll"></i></span></span>` : ''}</div>`);
+            $('.methods-data').append(`<div class='noscroll skill-method'><span>[${methods[method]}]: ${method.includes('~') ? `${method.replaceAll('*', '').split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((method.replaceAll('*', '').split('|')[1]))}" target="_blank">${method.replaceAll('*', '').split('~')[1].split('|').join('')}</a>${method.replaceAll('*', '').split('~')[2]}` : `${method.replaceAll('~', '').replaceAll('|', '').replaceAll('*', '')}`} ${chunkInfo['challenges'][skill].hasOwnProperty(method) ? `<span class='noscroll details-info' onclick="showDetails('${encodeRFC5987ValueChars(method)}', '${skill}', '')"><i class="challenge-icon fa-solid fa-info-circle noscroll"></i></span><span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openTrainingMethodsContextMenu('${encodeRFC5987ValueChars(method)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span></span>` : ''}</div>`);
         });
     }
-    $('#myModal13').show();
+    $('#methodsModal').show();
     modalOutsideTime = Date.now();
     document.getElementById('methods-data').scrollTop = 0;
 }
@@ -9758,9 +9646,9 @@ let checkOffAllTask = function(skill, task) {
         checkedAllTasks[skill][task] = true;
     }
     let completedNum = checkedAllTasks.hasOwnProperty(skill) ? Math.min(Object.keys(checkedAllTasks[skill]).filter(task => globalValids[skill].hasOwnProperty(task) && (!backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task))).length, Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length) : 0;
-    $('.methods-topbar').html(`${skill} Tasks <span class='noscroll ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span><i class="manual-close pic fas fa-times noscrollhard" onclick="closeMethods()"></i>`);
+    $('.methods-topbar').html(`${skill} Tasks <span class='noscroll ${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green'}'>(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})</span><i class="manual-close pic fa-solid fa-times noscrollhard" onclick="closeMethods()"></i>`);
     $(`.${skill}-tasks-button`).removeClass('yellow green').addClass(Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length > completedNum ? 'yellow' : 'green');
-    $(`.${skill}-tasks-button > span`).html(`(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})`);
+    $(`.${skill}-tasks-button > span`).text(`(${completedNum}/${Object.keys(globalValids[skill]).filter(task => !backlog.hasOwnProperty(skill) || !backlog[skill].hasOwnProperty(task)).length})`);
     setData();
 }
 
@@ -9787,77 +9675,70 @@ let switchHighest2Tab = function(tab) {
 let closeManualAdd = function() {
     manualModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal').hide();
+    $('#manualTasksModal').remove();
 }
 
 // Closes the usertasks list modal
 let closeUserTasksList = function() {
     userTasksListModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal48').hide();
+    $('#userTasksListModal').remove();
 }
 
 // Closes the challenge details modal
 let closeChallengeDetails = function() {
     detailsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal2').hide();
+    $('#challengeDetailsModal').remove();
 }
 
 // Closes the challenge notes modal
 let closeChallengeNotes = function() {
     notesModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal3').hide();
+    $('#backlogNotesModal').remove();
 }
 
 // Closes the rules modal
 let closeRules = function() {
     rulesModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal4').hide();
+    $('#rulesModal').remove();
 }
 
 // Closes the settings modal
 let closeSettings = function() {
     settingsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal7').hide();
-}
-
-// Closes the random list modal
-let closeRandomList = function() {
-    randomListModalOpen = false;
-    modalOutsideTime = Date.now();
-    $('#myModal8').hide();
-}
-
-// Closes the stats error modal
-let closeStatsError = function() {
-    statsErrorModalOpen = false;
-    modalOutsideTime = Date.now();
-    $('#myModal9').hide();
+    $('#settingsModal').remove();
 }
 
 // Closes the search modal
 let closeSearch = function() {
     searchModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal10').hide();
+    $('#searchModal').remove();
 }
 
 // Closes the search details modal
 let closeSearchDetails = function() {
     searchDetailsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal11').hide();
+    $('#searchDetailsModal').remove();
 }
 
 // Closes the highest modal
 let closeHighest = function() {
     highestModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal12').hide();
+    $('#highestModal').remove();
+}
+
+// Closes the bis upgrades modal
+let closeBisUpgrades = function() {
+    bisUpgradesModalOpen = false;
+    modalOutsideTime = Date.now();
+    $('#slotUpgradeModal').remove();
 }
 
 // Closes the highest modal
@@ -9865,126 +9746,128 @@ let closeHighest2 = function() {
     $(".primarymethods-context-menu").hide(100);
     highest2ModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal12_2').hide();
+    $('#highest2Modal').remove();
+    editingSlayerLock = false;
 }
 
 // Closes the methods modal
 let closeMethods = function() {
+    $(".trainingmethods-context-menu").hide(100);
     methodsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal13').hide();
+    $('#methodsModal').remove();
 }
 
 // Closes the complete modal
 let closeComplete = function() {
     completeModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal14').hide();
+    $('#manualCompleteModal').remove();
 }
 
 // Closes the clipboard modal
 let closeClipboard = function() {
     clipboardModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal38').hide();
+    $('#miscellaneousActionsModal').remove();
 }
 
 // Closes the add equipment modal
 let closeAddEquipment = function() {
     addEquipmentModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal15').hide();
+    $('#addEquipmentModal').remove();
 }
 
 // Closes the sticker modal
 let closeSticker = function() {
     stickerModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal16').hide();
+    $('#stickerModal').remove();
 }
 
 // Closes the backlog sources modal
 let closeBacklogSources = function() {
     backlogSourcesModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal17').hide();
+    $('#backlogSourcesModal').remove();
 }
 
 // Closes the chunk history modal
 let closeChunkHistory = function() {
     chunkHistoryModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal18').hide();
+    $('#chunkHistoryModal').remove();
 }
 
 // Closes the challenge alts modal
 let closeChallengeAlts = function() {
     challengeAltsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal19').hide();
+    $('#altChallengesModal').remove();
 }
 
 // Closes the overlays modal
 let closeOverlays = function() {
     overlaysModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal39').hide();
+    $('#mapOverlaysModal').remove();
 }
 
 // Closes the outer add modal
 let closeOuterAdd = function() {
     manualOuterModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal20').hide();
+    $('#manuallyAddOuterModal').remove();
 }
 
 // Closes the monsters add modal
 let closeMonstersAdd = function() {
     monsterModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal21').hide();
+    $('#manuallyAddStuffModal').remove();
 }
 
 // Closes the quest steps modal
 let closeQuestSteps = function() {
     questStepsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal25').hide();
+    $('#questStepsModal').remove();
 }
 
 // Closes the friends list modal
 let closeFriendsList = function() {
     friendsListModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal26').hide();
+    $('#friendsListModal').remove();
 }
 
 // Closes the friends list add modal
 let closeFriendsListAdd = function() {
     friendsAddModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal27').hide();
+    $('#addFriendMapModal').remove();
 }
 
 // Closes the manual areas modal
 let closeManualAreas = function() {
     manualAreasModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal31').hide();
+    $('#manualAreasModal').remove();
 }
 
 // Closes the chunk sections modal
 let closeChunkSections = function() {
     chunkSectionsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal42').hide();
+    $('#chunkSectionsModal').remove();
 }
 
 // Closes the customize topbar modal
 let closeCustomizeTopbar = function() {
     customizeTopbarModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal46').hide();
+    $('#customizeTopbarModal').remove();
 }
 
 // Closes the chunk section picker modal
@@ -10015,7 +9898,7 @@ let saveChunkSectionPicker = function() {
     unlockedSections = combineJSONs(unlockedSections, manualSectionsModified);
     unlockedSections = combineJSONs(unlockedSections, findConnectedSections((Object.keys(savedChunks).length > 0 ? savedChunks : {...tempChunks['unlocked'], ...manualAreas}) || {}, unlockedSections));
     modalOutsideTime = Date.now();
-    $('#myModal43').hide();
+    $('#chunkSectionPickerModal').remove();
     if (needsUpdating) {
         calcCurrentChallengesCanvas(true, chunkSectionCalculateAfter, false, JSON.parse(JSON.stringify(unlockedSections)));
         setData();
@@ -10026,28 +9909,28 @@ let saveChunkSectionPicker = function() {
 let closeSlayerMasterInfo = function() {
     slayerMasterInfoModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal32').hide();
+    $('#slayerMasterInfoModal').remove();
 }
 
 // Closes the doable clue steps modal
 let closeDoableClueSteps = function() {
     doableClueStepsModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal33').hide();
+    $('#doableClueStepsModal').remove();
 }
 
 // Closes the clue chunks modal
 let closeClueChunks = function() {
     clueChunksModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal34').hide();
+    $('#clueChunksModal').remove();
 }
 
 // Closes the chunk notes modal
 let closeChunkNotes = function() {
     notesOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal35').hide();
+    $('#chunkNotesModal').remove();
 }
 
 // Manually completes checked-off tasks
@@ -10055,7 +9938,7 @@ let submitCompleteTasks = function() {
     completeChallenges(true);
     completeModalOpen = false;
     modalOutsideTime = Date.now();
-    $('#myModal14').hide();
+    $('#manualCompleteModal').remove();
 }
 
 // Unlocks various parts of the chunk tasks panel
@@ -10067,15 +9950,16 @@ let unlockChallenges = function() {
         $('.panel-active .submarker .checkmark-all-btn').removeClass('checkmark-all-btn-disabled');
     }
     !(signedIn && testMode) && $(`.backlogSources-container`).remove();
-    !(signedIn && testMode) && $('.panel-backlog').prepend(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fas fa-archive"></i>Backlog Sources</span></div>`);
+    !(signedIn && testMode) && $('.panel-backlog').prepend(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fa-solid fa-archive"></i>Backlog Sources</span></div>`);
 }
 
 // Displays the current challenges, areas, backlog, and completed challenges
 let setCurrentChallenges = function(backlogArr, completedArr, useOld, noClear) {
     if (useOld) {
-        !noClear && (oldSavedChallengeArr.length > 0 || workerOut === 0) && $('.panel-active').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
-        !noClear && (oldSavedChallengeArr.length > 0 || workerOut === 0) && $('.panel-active > i').css('line-height', '');
-        (oldSavedChallengeArr.length > 0 || workerOut === 0) && $('.panel-active').append(...oldSavedChallengeArr);
+        !noClear && (challengeArr.length > 0 || workerOut === 0) && $('.panel-active').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
+        !noClear && (challengeArr.length > 0 || workerOut === 0) && $('.panel-active > i').css('line-height', '');
+        $('#searchActiveTasks').val('');
+        $('.panel-active').append(...challengeArr);
         if ($('.panel-active .skill-challenge').length === 0) {
             $('.marker-skill').remove();
         }
@@ -10103,11 +9987,24 @@ let setCurrentChallenges = function(backlogArr, completedArr, useOld, noClear) {
         $('.panel-active span.burger').addClass('hidden-burger');
         changeChallengeColor();
         setTaskNum();
+        searchActiveTasksFunc();
     } else {
         !noClear && (challengeArr.length > 0 || workerOut === 0) && $('.panel-active').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
         noClear && (challengeArr.length > 0 || workerOut === 0) && $('.panel-active .marker, .panel-active .challenge').remove();
         !noClear && (challengeArr.length > 0 || workerOut === 0) && $('.panel-active > i').css('line-height', '');
-        (challengeArr.length > 0 || workerOut === 0) && $('.panel-active').append(...challengeArr);
+        if (challengeArr.length > 0 || workerOut === 0) {
+            if (!noClear) {
+                $('#searchActiveTasks').remove();
+                $('#challengesactive').after(`<input type="text" placeholder="Filter tasks..." id="searchActiveTasks" class="noscrollhard" oninput="searchActiveTasksFunc()" autocomplete="off" />`);
+                $('#searchActiveTasks').on('focus', function(e) {
+                    if (inEntry) {
+                        $('#searchActiveTasks').blur();
+                    }
+                });
+            }
+            toggleTaskSearchbar(settings['taskSearchbar']);
+            $('.panel-active').append(...challengeArr);
+        }
         if ($('.panel-active .skill-challenge').length === 0) {
             $('.marker-skill').remove();
         }
@@ -10130,12 +10027,12 @@ let setCurrentChallenges = function(backlogArr, completedArr, useOld, noClear) {
                 $('.panel-active').append(`<span class="no-current">No current chunk tasks.</span>`);
             }
         }
-        oldSavedChallengeArr = challengeArr;
         setData();
         setTaskNum();
+        searchActiveTasksFunc();
         $('.panel-backlog').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
         $('.panel-backlog > i').css('line-height', '');
-        (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fas fa-archive"></i>Backlog Sources</span></div>`);
+        (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fa-solid fa-archive"></i>Backlog Sources</span></div>`);
         $('.panel-backlog').append(...backlogArr);
         $('.panel-completed').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
         $('.panel-completed > i').css('line-height', '');
@@ -10177,12 +10074,13 @@ function getBrowserDim() {
 }
 
 // Opens the context menu for an active challenge
-let openActiveContextMenu = function(challenge, skill) {
+let openActiveContextMenu = function(challenge, skill, hasAlts) {
     activeContextMenuOpen = !activeContextMenuOpen;
     activeContextMenuOpenTime = Date.now();
     if (activeContextMenuChallengeOld !== challenge) {
         activeContextMenuChallenge = challenge;
         activeContextMenuSkill = skill;
+        hasAlts ? $('.active-context-menu-alternatives').show() : $('.active-context-menu-alternatives').hide();
         let dims = getBrowserDim();
         let x = event.pageX + $(".active-context-menu").width() + 5 > dims['w'] ? dims['w'] - $(".active-context-menu").width() - 5 : event.pageX - 5;
         let y = event.pageY + $(".active-context-menu").height() + 5 > dims['h'] ? dims['h'] - $(".active-context-menu").height() - 5 : event.pageY - 5;
@@ -10220,17 +10118,32 @@ let openQuestFilterContextMenu = function() {
     });
 }
 
-// Opens the context menu for filtering quests
+// Opens the context menu for manual primary
 let openManualPrimaryContextMenu = function(skill) {
     manualPrimarySkill = skill;
     let dims = getBrowserDim();
-    $('.primarymethods-enable-opt').html(`${manualPrimary[skill] ? 'Disable' : 'Enable'} manual Primary training for ${skill}`);
+    $('.primarymethods-enable-opt').text(`${manualPrimary[skill] ? 'Disable' : 'Enable'} manual Primary training for ${skill}`);
     let x = event.pageX + $(".primarymethods-context-menu").width() + 5 > dims['w'] ? dims['w'] - $(".primarymethods-context-menu").width() - 5 : event.pageX - 5;
     let y = event.pageY + $(".primarymethods-context-menu").height() + 5 > dims['h'] ? dims['h'] - $(".primarymethods-context-menu").height() - 5 : event.pageY - 5;
     $(".primarymethods-context-menu").finish().toggle(100).css({
         top: y + "px",
         left: x + "px"
     });
+}
+
+// Opens the context menu for training methods
+let openTrainingMethodsContextMenu = function(challenge, skill) {
+    if (trainingMethodsContextMenuChallengeOld !== challenge) {
+        trainingMethodsContextMenuChallenge = challenge;
+        trainingMethodsContextMenuSkill = skill;
+        let dims = getBrowserDim();
+        let x = event.pageX + $(".trainingmethods-context-menu").width() + 5 > dims['w'] ? dims['w'] - $(".trainingmethods-context-menu").width() - 5 : event.pageX - 5;
+        let y = event.pageY + $(".trainingmethods-context-menu").height() + 5 > dims['h'] ? dims['h'] - $(".trainingmethods-context-menu").height() - 5 : event.pageY - 5;
+        $(".trainingmethods-context-menu").finish().toggle(100).css({
+            top: y + "px",
+            left: x + "px"
+        });
+    }
 }
 
 // Goes back to previous details window
@@ -10243,6 +10156,7 @@ let goBackDetails = function(type) {
 // Shows challenge details
 let showDetails = function(challenge, skill, dataType, isNested) {
     if (!activeContextMenuOpen && (Date.now() > activeContextMenuOpenTime + 10) && !inEntry && !importMenuOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('challengeDetailsModal', onMobile);
         let baseChunkDataIn = dataType === 'future' ? futureChunkData : baseChunkData;
         let unlockedSectionsIn = dataType === 'future' ? futureUnlockedSections : unlockedSections;
         let chunksIn = !!tempChunks['unlocked'] ? JSON.parse(JSON.stringify(tempChunks['unlocked'])) : {};
@@ -10292,14 +10206,14 @@ let showDetails = function(challenge, skill, dataType, isNested) {
             challengeLabelLine = `${skill}: `;
         }
         if (isNested) {
-            $('.details-back').show().html(`<i class="fas fa-arrow-left noscrollhard" onclick="goBackDetails('` + dataType + `')"></i>`);
+            $('.details-back').show().html(`<i class="fa-solid fa-arrow-left noscrollhard" onclick="goBackDetails('` + dataType + `')"></i>`);
         } else {
             $('.details-back').hide();
         }
         if (!chunkInfo['challenges'][skill].hasOwnProperty(challenge)) {
             chunkInfo['challenges'][skill][challenge] = {};
         }
-        $('#details-title').html(`<b class="noscroll">${challengeLabelLine}${challenge.split('~').length > 1 ? `${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}` : `${challenge.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}`}${chunkInfo['challenges'][skill][challenge].hasOwnProperty('InfoLink') ? ` (<a class='link external-info-link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(chunkInfo['challenges'][skill][challenge]['InfoLink'])}" target="_blank">Wiki <i class="fas fa-external-link-alt"></i></a>)` : ''}</b>`);
+        $('#details-title').html(`<b class="noscroll">${challengeLabelLine}${challenge.split('~').length > 1 ? `${challenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((challenge.split('|')[1]))}" target="_blank">${challenge.split('~')[1].split('|').join('')}</a>${challenge.split('~')[2]}` : `${challenge.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}`}${chunkInfo['challenges'][skill][challenge].hasOwnProperty('InfoLink') ? ` (<a class='link external-info-link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(chunkInfo['challenges'][skill][challenge]['InfoLink'])}" target="_blank">Wiki <i class="fa-solid fa-external-link-alt"></i></a>)` : ''}</b>`);
         chunkInfo['challenges'][skill][challenge].hasOwnProperty('Description') && $('#details-data').append(`<span class="details-subtitle noscroll"><i class="noscroll">${chunkInfo['challenges'][skill][challenge]['Description']}</i></span><br />`);
         detailsKeys.forEach((key) => {
             if (key === 'Skill RequirementsDetails' && skill !== 'Quest' && skill !== 'Diary') {
@@ -10315,7 +10229,7 @@ let showDetails = function(challenge, skill, dataType, isNested) {
                 chunkInfo['challenges'][skill][challenge][key.split('Details')[0]].forEach((typeEl) => {
                     if (typeEl.includes('[+]x')) {
                         chunkInfo['challenges'][skill][challenge][key].push(typeEl.split('[+]x')[0] + '[+]');
-                    } else {
+                    } else if (!typeEl.includes('-mix') && !typeEl.includes('-npc') && !typeEl.includes('-object')) {
                         chunkInfo['challenges'][skill][challenge][key].push(typeEl);
                     }
                 });
@@ -10452,7 +10366,7 @@ let showDetails = function(challenge, skill, dataType, isNested) {
                                     }
                                     if (typeof baseChunkDataIn[type][element][source] !== "boolean" && skills.includes(baseChunkDataIn[type][element][source].split('-')[1])) {
                                         formattedSource += `<span class='noscroll ${baseChunkDataIn[type][element][source].includes('primary-') || baseChunkDataIn[type][element][source].includes('shop') ? 'green' : ''}'>${baseChunkDataIn[type][element][source].split('-')[1].replaceAll(/\*/g, '')}</span>`;
-                                        formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][element][source].includes('primary-') || baseChunkDataIn[type][element][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][element][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fas fa-info-circle"></i></span>`;
+                                        formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][element][source].includes('primary-') || baseChunkDataIn[type][element][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][element][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fa-solid fa-info-circle"></i></span>`;
                                     } else if (typeof baseChunkDataIn[type][element][source] !== "boolean" && !baseChunkDataIn[type][element][source].includes('primary') && !baseChunkDataIn[type][element][source].includes('secondary') && baseChunkDataIn[type][element][source] !== 'shop') {
                                         formattedSource += `<span class='noscroll ${baseChunkDataIn[type][element][source].includes('primary-') || baseChunkDataIn[type][element][source].includes('shop') ? 'green' : ''}'>-${baseChunkDataIn[type][element][source].replaceAll(/\*/g, '')}</span>`;
                                     } else if (typeof baseChunkDataIn[type][element][source] !== "boolean") {
@@ -10499,7 +10413,7 @@ let showDetails = function(challenge, skill, dataType, isNested) {
                                 }
                                 if (typeof baseChunkDataIn[type][el][source] !== "boolean" && skills.includes(baseChunkDataIn[type][el][source].split('-')[1])) {
                                     formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>${baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '')}</span>`;
-                                    formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fas fa-info-circle"></i></span>`;
+                                    formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fa-solid fa-info-circle"></i></span>`;
                                 } else if (typeof baseChunkDataIn[type][el][source] !== "boolean" && !baseChunkDataIn[type][el][source].includes('primary') && !baseChunkDataIn[type][el][source].includes('secondary') && baseChunkDataIn[type][el][source] !== 'shop') {
                                     formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>-${baseChunkDataIn[type][el][source].replaceAll(/\*/g, '')}</span>`;
                                 } else if (typeof baseChunkDataIn[type][el][source] !== "boolean") {
@@ -10534,134 +10448,15 @@ let showDetails = function(challenge, skill, dataType, isNested) {
             detailsStack = [];
         }
         detailsStack.push([challenge, skill]);
-        $('#myModal2').show();
+        $('#challengeDetailsModal').show();
         modalOutsideTime = Date.now();
         document.getElementById('details-data').scrollTop = 0;
     }
 }
 
-let isQuestStepRollable = function(questStep, skill, dataType) {
-    let baseChunkDataIn = baseChunkData;
-    questStep = decodeQueryParam(questStep);
-    if (!baseChunkDataIn || Object.keys(baseChunkDataIn).length === 0) {
-        return;
-    }
-    let detailsKeys = ['ItemsDetails', 'ObjectsDetails', 'MonstersDetails', 'NPCsDetails', 'Skill RequirementsDetails']; //, 'ChunksDetails'
-    let skills = [...skillNames];
-    skills.push('Nonskill');
-    if (!chunkInfo['challenges']['Quest'].hasOwnProperty(challenge)) {
-        chunkInfo['challenges']['Quest'][challenge] = {};
-    }
-    detailsKeys.forEach((key) => {
-        let type = key.split('Details')[0].toLowerCase();
-        let written = false;
-        if ((!chunkInfo['challenges']['Quest'][challenge][key] || chunkInfo['challenges']['Quest'][challenge][key].length < 1) && !!chunkInfo['challenges']['Quest'][challenge][key.split('Details')[0]]) {
-            if (!chunkInfo['challenges']['Quest'][challenge][key]) {
-                chunkInfo['challenges']['Quest'][challenge][key] = [];
-            }
-            chunkInfo['challenges']['Quest'][challenge][key.split('Details')[0]].forEach((typeEl) => {
-                if (typeEl.includes('[+]x')) {
-                    chunkInfo['challenges']['Quest'][challenge][key].push(typeEl.split('[+]x')[0] + '[+]');
-                } else {
-                    chunkInfo['challenges']['Quest'][challenge][key].push(typeEl);
-                }
-            });
-        }
-        !!chunkInfo['challenges']['Quest'][challenge][key] && chunkInfo['challenges']['Quest'][challenge][key].forEach((el) => {
-            el.includes('[Thieving] ') && (el = el.split('[Thieving] ').join(''));
-            let formattedSource = '';
-           if (key === 'Skill RequirementsDetails') {
-                written = true;
-                formattedSource = el;
-                let skillReq = el.split(' ')[1];
-                let level = 0;
-                if (!!highestOverall[skillReq] && !!chunkInfo['challenges'][skillReq][highestOverall[skillReq].replaceAll(/\{[0-9]+\}/g, '')]) {
-                    level = chunkInfo['challenges'][skillReq][highestOverall[skillReq].replaceAll(/\{[0-9]+\}/g, '')]['Level'];
-                }
-                if (!(level >= el.split(' ')[0])) {
-                    return false;
-                }
-            } else if (!!baseChunkDataIn[type]) {
-                let els = [];
-                formattedSource = ': ';
-                if (!!chunkInfo['codeItems'][type + 'Plus'] && !!chunkInfo['codeItems'][type + 'Plus'][el]) {
-                    let validElem = false;
-                    chunkInfo['codeItems'][type + 'Plus'][el].forEach((elem) => {
-                        if (!!baseChunkDataIn[type][elem]) {
-                            els.push(elem);
-                            validElem = true;
-                        }
-                    });
-                    !validElem && els.push(el);
-                    let writtenPlus = false;
-                    els.length > 0 && els.forEach((element) => {
-                        if (!!baseChunkDataIn[type][element] && Object.keys(baseChunkDataIn[type][element]).length > 0) {
-                            writtenPlus = true;
-                        }
-                    });
-                    if (!writtenPlus) {
-                        written = true;
-                        return false;
-                    }
-                } else {
-                    !!baseChunkDataIn[type][el] && Object.keys(baseChunkDataIn[type][el]).forEach((source) => {
-                        if ((chunkInfo['codeItems']['boostItems'].hasOwnProperty(skill) && chunkInfo['codeItems']['boostItems'][skill].hasOwnProperty(el)) || ((!chunkInfo['challenges'][skill][challenge].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][challenge]['NonShop'] || baseChunkDataIn[type][el][source] !== 'shop') && (rules['Wield Crafted Items'] || ![...combatSkills, 'BiS', 'Extra'].includes(skill) || chunkInfo['challenges'][skill][challenge]['Label'] === 'Fill Stashes' || (typeof baseChunkDataIn[type][el][source] !== 'string' || !processingSkill[baseChunkDataIn[type][el][source].split('-')[1]])))) {
-                            if (typeof baseChunkDataIn[type][el][source] === "boolean" || !skills.includes(baseChunkDataIn[type][el][source].split('-')[1])) {
-                                if (chunkInfo['chunks'].hasOwnProperty(source.split('-')[0])) {
-                                    let realName = source.match(/^[0-9]+(-[0-9]+)?$/g) ? source.match(/^[0-9]+(-[0-9]+)?$/g)[0] : source;
-                                    if (source.match(/[0-9]+-[0-9]+/g)) {
-                                        realName = chunkInfo['chunks'][source.match(/[0-9]+/g)[0]]['Nickname'] + '(' + source.match(/[0-9]+/g)[0] + ' - Section ' + source.split('-')[1] + ')';
-                                    } else if (source.match(/^[0-9]+(-[0-9]+)?$/g) && !!chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Name']) {
-                                        realName = chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Name'];
-                                    } else if (source.match(/^[0-9]+(-[0-9]+)?$/g) && !!chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Nickname']) {
-                                        realName = chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Nickname'] + '(' + source.match(/^[0-9]+(-[0-9]+)?$/g)[0] + ')';
-                                    }
-                                    formattedSource += `<span class='noscroll ${typeof baseChunkDataIn[type][el][source] !== "boolean" && (baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop')) ? 'green' : ''}'>${realName.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}</span>`;
-                                } else {
-                                    let shownSource = source;
-                                    if (shownSource.includes('|')) {
-                                        shownSource = shownSource.split('|')[1].charAt(0).toUpperCase() + shownSource.split('|')[1].slice(1);
-                                    }
-                                    formattedSource += `<span class='noscroll ${typeof baseChunkDataIn[type][el][source] !== "boolean" && (baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop')) ? 'green' : ''}'><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(shownSource.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, ''))}" target="_blank">${shownSource.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}</a></span>`;
-                                }
-                            }
-                            if (typeof baseChunkDataIn[type][el][source] !== "boolean" && skills.includes(baseChunkDataIn[type][el][source].split('-')[1])) {
-                                formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>${baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '')}</span>`;
-                                formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fas fa-info-circle"></i></span>`;
-                            } else if (typeof baseChunkDataIn[type][el][source] !== "boolean" && !baseChunkDataIn[type][el][source].includes('primary') && !baseChunkDataIn[type][el][source].includes('secondary') && baseChunkDataIn[type][el][source] !== 'shop') {
-                                formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>-${baseChunkDataIn[type][el][source].replaceAll(/\*/g, '')}</span>`;
-                            } else if (typeof baseChunkDataIn[type][el][source] !== "boolean") {
-                                formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${baseChunkDataIn[type][el][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}${dropRatesGlobal.hasOwnProperty(source) && dropRatesGlobal[source].hasOwnProperty(el) ? ', ' + dropRatesGlobal[source][el] : ''})</span>`;
-                            }
-                            formattedSource += ', ';
-                        }
-                    });
-                    formattedSource = formattedSource.slice(0, -2);
-                    if (!!baseChunkDataIn[type] && !!baseChunkDataIn[type][el] && Object.keys(baseChunkDataIn[type][el]).length > 10) {
-                        formattedSource = `: <span class="noscroll tosearchdetails" onclick="openSearchDetails('${type}', '${encodeRFC5987ValueChars(el)}')"> Many sources (${Object.keys(baseChunkDataIn[type][el]).length})</span>`;
-                    }
-                    if (formattedSource !== '') {
-                        written = true;
-                        $('#details-data').append(`<span class="noscroll"><b class="noscroll">${el}</b></span><span class="noscroll">${formattedSource}</span><br />`);
-                    } else {
-                        written = true;
-                        if (el === 'Monster[+]') {
-                            $('#details-data').append(`<span class="noscroll"><b class="noscroll">Any monster</b></span><br />`);
-                        } else {
-                            $('#details-data').append(`<span class="noscroll red"><b class="noscroll">${el}</b></span><br />`);
-                        }
-                    }
-                }
-            }
-        });
-        if (!chunkInfo['challenges'][skill][challenge][key] || chunkInfo['challenges'][skill][challenge][key].length === 0 || !written) {
-            $('#details-data').append('<span class="noscroll">None</span><br />');
-        }
-    });
-}
-
 // Shows challenge alternatives
 let showAlternatives = function(challenge, skill) {
+    modal.generate('altChallengesModal', onMobile);
     challenge = decodeQueryParam(challenge);
     challengeAltsModalOpen = true;
     $('#alts-data').empty();
@@ -10681,7 +10476,7 @@ let showAlternatives = function(challenge, skill) {
         $('#alts-data').empty();
         $('#alts-data').append(`<div class='noscroll results'><span class='noscroll holder'><span class='noscroll topline'>No Alternatives</span></span></div>`);
     }
-    $('#myModal19').show();
+    $('#altChallengesModal').show();
     modalOutsideTime = Date.now();
 }
 
@@ -10709,27 +10504,33 @@ let selectOverlayClues = function(clueTier) {
         selectedOverlay = 'None';
     }
     showOverlays(true);
+    drawCanvas();
 }
 
 // Clears all overlay clues
-let clearOverlayClues = function() {
+let clearOverlayClues = function(justClear) {
     Object.keys(selectedOverlayClues).forEach((clueTier) => {
         selectedOverlayClues[clueTier] = false;
     });
-    showOverlays(true);
+    !justClear && showOverlays(true);
+    drawCanvas();
 }
 
 // Toggle overlay within chunks only
 let changeOverlayFilterBy = function() {
     unlockedOverlayOnly = !unlockedOverlayOnly;
+    drawCanvas();
 }
 
 // Shows overlay options
 let showOverlays = function(fromHelper) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        !fromHelper && modal.generate('mapOverlaysModal', onMobile);
+        $('#map-marker-btn').hasClass('notice-me') && $('#map-marker-btn').removeClass('notice-me');
         onMobile && hideMobileMenu();
         overlaysModalOpen = true;
         $('#overlays-data').empty();
+        $('.overlays-title-checkbox input').prop('checked', unlockedOverlayOnly);
         let overlay;
         let overlayLink;
         ['None', ...Object.keys(chunkInfo['mapOverlays'])].forEach((overlayText) => {
@@ -10745,11 +10546,14 @@ let showOverlays = function(fromHelper) {
                 clueTiers.forEach((clueTier) => {
                     $('#overlays-data').append(`<div class="overlay noscroll ${clueTier.replaceAll(' ', '_') + '-overlay'} sub-overlay-entry"><label class="checkbox noscroll"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${selectedOverlayClues[clueTier] ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlay}'; selectOverlayClues('${clueTier}');"><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="checkbox__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(`${clueTier} ${overlay.toLowerCase()}`)}" target="_blank">${clueTier} ${overlay}</a>`}</span></label></div>`);
                 });
+            } else if (overlay === 'Locked Slayer Task') {
+                let tooltipBase = `<span class="neighbors-question"><i class="fa-solid fa-question-circle question-help"></i></span>`;
+                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}${tooltip.generate('slayerOverlayTooltip', tooltipBase, 'slayerOverlayTooltip', onMobile ? 'bottom' : 'right')}</span></label></div>`);
             } else {
                 $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}</span></label></div>`);
             }
         });
-        $('#myModal39').show();
+        $('#mapOverlaysModal').show();
         !fromHelper && (document.getElementById('overlays-data').scrollTop = 0);
         modalOutsideTime = Date.now();
     }
@@ -10809,6 +10613,7 @@ let hideMobileMenu = function() {
 
 // Shows challenge notes
 let showNotes = function(challenge, skill, note) {
+    modal.generate('backlogNotesModal', onMobile);
     let baseChunkDataIn = baseChunkData;
     let detailsKeys = ['ItemsDetails', 'ObjectsDetails', 'MonstersDetails', 'NPCsDetails'];
     challenge = decodeQueryParam(challenge);
@@ -10883,7 +10688,7 @@ let showNotes = function(challenge, skill, note) {
         });
     });
     notesModalOpen = true;
-    $('#myModal3').show();
+    $('#backlogNotesModal').show();
     $('#notes-data textarea').val(note).focus();
     saveNotesData('task', null);
     notesChallenge = challenge;
@@ -10922,7 +10727,7 @@ let submitFriend = function() {
 // Apply the given rule preset
 let applyPreset = function(preset) {
     presetWarningModalOpen = false;
-    $('#myModal5').hide();
+    $('#rulesPresetModal').remove();
     !!rulePresets && !!rulePresets[preset] && Object.keys(rules).forEach((rule) => {
         if (rule === 'Kill X Amount') {
             rules[rule] = rulePresets[preset][rule];
@@ -10943,39 +10748,44 @@ let applyPreset = function(preset) {
 
 // Shows warning modal for applying a preset
 let warnPreset = function(preset) {
+    modal.generate('rulesPresetModal', onMobile);
     $('#preset-data').empty();
     $('#preset-title').text('Apply the ' + preset + ' preset?');
     $('.specific-preset').text(preset);
     $('#preset-data').html('<div><div class="preset-cancel" onclick="applyPreset(``)">Cancel</div><div class="preset-proceed" onclick="applyPreset(`' + preset + '`)">Yes, proceed</div></div>');
     presetWarningModalOpen = true;
-    $('#myModal5').show();
+    $('#rulesPresetModal').show();
 }
 
 // Shows warning modal for exiting sandbox mode
 let warnExitSandbox = function() {
+    modal.generate('exitSandboxWarningModal', onMobile);
     exitSandboxWarningModalOpen = true;
-    $('#myModal40').show();
+    $('#exitSandboxWarningModal').show();
 }
 
 // Shows warning modal for picking a chunk
 let warnPickChunk = function(both) {
+    modal.generate('rollWarningModal', onMobile);
     pickChunkWarningModalOpen = true;
     $('.rollwarning-proceed').attr('onClick', `pickCanvas(${both}, true)`);
-    $('#myModal41').show();
+    $('#rollWarningModal').show();
 }
 
 // Shows warning modal for rolling 2 chunks
 let warnRoll2Chunk = function() {
+    modal.generate('roll2WarningModal', onMobile);
     roll2ChunkWarningModalOpen = true;
     $('.roll2warning-proceed').attr('onClick', `roll2Canvas(true)`);
-    $('#myModal44').show();
+    $('#roll2WarningModal').show();
 }
 
 // Shows import rules modal
 let importRules = function() {
+    modal.generate('rulesImportModal', onMobile);
     $('.rules-import-error').hide();
     $('.rules-input').val('');
-    $('#myModal45').show();
+    $('#rulesImportModal').show();
 }
 
 // Applies imported rules
@@ -10989,12 +10799,12 @@ let applyImportRules = function(proceed) {
             });
             showRules();
             checkOffRules();
-            $('#myModal45').hide();
+            $('#rulesImportModal').remove();
         } catch (error) {
             $('.rules-import-error').show();
         }
     } else {
-        $('#myModal45').hide();
+        $('#rulesImportModal').remove();
     }
 }
 
@@ -11047,6 +10857,7 @@ let searchRules = function() {
 // Shows chunk rules
 let showRules = function(isPage2) {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('rulesModal', onMobile);
         rulesModalOpen = true;
         if (onMobile) {
             toggleRulesPanel(Object.keys(rulesPanelVis).filter(panel => { return rulesPanelVis[panel] })[0]);
@@ -11129,13 +10940,18 @@ let showRules = function(isPage2) {
         document.getElementById('rules-data').scrollTop = 0;
         $('.rules-names').scrollTop(0);
         $('.rules-content .panel').scrollTop(0);
-        $('#myModal4').show();
+        ruleTooltips.forEach((tooltipTargetSelector) => {
+            let tooltipTarget = onMobile ? $(`.rules-data > div:not(.rules-content) .${tooltipTargetSelector}`) : $(`.rules-data > .rules-content .${tooltipTargetSelector}`);
+            tooltipTarget.html(tooltip.generate(tooltipTargetSelector, '<i class="fa-solid fa-question-circle question-help"></i>', tooltipTargetSelector, onMobile ? 'bottom' : 'right'));
+        });
+        $('#rulesModal').show();
         modalOutsideTime = Date.now();
     }
 }
 
 // Shows settings details
 let showSettings = function(keepSettingsClosed) {
+    modal.generate('settingsModal', onMobile);
     onMobile && hideMobileMenu();
     settingsModalOpen = true;
     $('#settings-data').empty();
@@ -11143,15 +10959,15 @@ let showSettings = function(keepSettingsClosed) {
         $('#settings-data').append(`<div class="setting-category ${category.replaceAll(/ /g, '_')}-category noscroll">${category}</div>`);
         !!settingStructure[category] && Object.keys(settingStructure[category]).forEach((setting) => {
             if (setting === 'completedTaskColor') {
-                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="challenge-color-rule" type="color" value="${settings[setting]}" onchange="changeChallengeColor()" /><i class="fas fa-undo-alt noscroll reset-challenge-color" title="Reset Color" onclick="resetChallengeColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="challenge-color-rule" type="color" value="${settings[setting]}" onchange="changeChallengeColor()" /><i class="fa-solid fa-undo-alt noscroll reset-challenge-color" title="Reset Color" onclick="resetChallengeColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
             } else if (setting === 'defaultStickerColor') {
-                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="sticker-color-rule" type="color" value="${settings[setting]}" onchange="changeDefaultStickerColor()" /><i class="fas fa-undo-alt noscroll reset-default-sticker-color" title="Reset Color" onclick="resetDefaultStickerColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="sticker-color-rule" type="color" value="${settings[setting]}" onchange="changeDefaultStickerColor()" /><i class="fa-solid fa-undo-alt noscroll reset-default-sticker-color" title="Reset Color" onclick="resetDefaultStickerColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
             } else if (setting === 'unlockedBorderColor') {
-                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="border-color-rule" type="color" value="${settings[setting]}" onchange="changeUnlockedBorderColor()" /><i class="fas fa-undo-alt noscroll reset-default-border-color" title="Reset Color" onclick="resetDefaultBorderColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting setting-color ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><input class="border-color-rule" type="color" value="${settings[setting]}" onchange="changeUnlockedBorderColor()" /><i class="fa-solid fa-undo-alt noscroll reset-default-border-color" title="Reset Color" onclick="resetDefaultBorderColor()"></i><span class='noscroll extraspace'>` + settingNames[setting] + '</span></div>');
             } else if (setting === 'startingChunk') {
-                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><span class='noscroll'>` + settingNames[setting] + `: ${settings[setting]}<i class="fas fa-edit noscroll change-starting-chunk" title="Change Starting Chunk" onclick="openMapIntroModal(${true})"></i></span></div>`);
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><span class='noscroll'>` + settingNames[setting] + `: ${settings[setting]}<i class="fa-solid fa-edit noscroll change-starting-chunk" title="Change Starting Chunk" onclick="openMapIntroModal(${true})"></i></span></div>`);
             } else if (setting === 'theme') {
-                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><div class='noscroll theme-header'>Theme:</div><button class='theme-button light' onclick="toggleTheme('light')">Light</button><button class='theme-button dark' onclick="toggleTheme('dark')">Dark</button><button class='theme-button terminal' onclick="toggleTheme('terminal')">Terminal</button><button class='theme-button neon' onclick="toggleTheme('neon')">Neon</button><button class='theme-button pumpkin' onclick="toggleTheme('pumpkin')">Pumpkin</button><button class='theme-button mono' onclick="toggleTheme('mono')">Mono</button><button class='theme-button winter' onclick="toggleTheme('winter')">Winter</button><button class='theme-button autumn' onclick="toggleTheme('autumn')">Autumn</button></div>`);
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><div class='noscroll theme-header'>Theme:</div><span class='theme-button-container'><button class='theme-button light' onclick="toggleTheme('light')">Light</button><button class='theme-button dark' onclick="toggleTheme('dark')">Dark</button><button class='theme-button terminal' onclick="toggleTheme('terminal')">Terminal</button><button class='theme-button neon' onclick="toggleTheme('neon')">Neon</button><button class='theme-button pumpkin' onclick="toggleTheme('pumpkin')">Pumpkin</button><button class='theme-button mono' onclick="toggleTheme('mono')">Mono</button><button class='theme-button winter' onclick="toggleTheme('winter')">Winter</button><button class='theme-button autumn' onclick="toggleTheme('autumn')">Autumn</button><button class='theme-button voyage' onclick="toggleTheme('voyage')">Voyage</button></span></div>`);
             } else if (setting === 'rollingChunksOptions') {
                 const outputHtml = `
                     <div class="setting">
@@ -11166,6 +10982,26 @@ let showSettings = function(keepSettingsClosed) {
                     </div>
                 `;
                 $('.' + category.replaceAll(/ /g, '_') + '-category').append(outputHtml);
+            } else if (setting === 'chunkNeighboursOptions') {
+                let tooltipBase = `<span class="neighbors-question"><i class="fa-solid fa-question-circle question-help"></i></span>`;
+                const outputHtml = `
+                    <div class="setting">
+                        <p class='noscroll rolling-chunk-options-p'>The options below are specifically for what behavior occurs when a new chunk is rolled. If none of the options below are selected, no aditional actions will occur after rolling a chunk.</p>
+                        <div class='noscroll theme-header'>After rolling a chunk:</div>
+                        <div class="neighbors-outer">
+                            <div class="setting neighbors-inner neighbors-inner-1">
+                                <div class="${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-neighbors-setting subsetting'} noscroll"><label class="checkbox noscroll ${(viewOnly || inEntry || locked) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${settings[setting]['neighbors'] ? "checked" : ''} class='noscroll' onclick="checkOffNeighbourOption('neighbors')" ${(viewOnly || inEntry || locked) ? "disabled" : ''} /><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">...mark chunks neighbouring/adjacent to the rolled chunk as rollable</span></label></div>
+                                <div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-walkableRollable-setting subsetting'} noscroll"><label class="checkbox noscroll ${(viewOnly || inEntry || locked) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${settings[setting]['walkableRollable'] ? "checked" : ''} class='noscroll' onclick="checkOffNeighbourOption('walkableRollable')" ${(viewOnly || inEntry || locked) ? "disabled" : ''} /><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">Only include chunks that have some walkable area</span></label></div>
+                                <div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-autoWalkableRollable-setting subsetting'} noscroll"><label class="checkbox noscroll ${(viewOnly || inEntry || locked) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${settings[setting]['autoWalkableRollable'] ? "checked" : ''} class='noscroll' onclick="checkOffNeighbourOption('autoWalkableRollable')" ${(viewOnly || inEntry || locked) ? "disabled" : ''} /><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">Across the whole map, mark any actually accessible chunks neighbouring any of my unlocked chunks as rollable${tooltip.generate('neighborsTooltip', tooltipBase, 'neighborsTooltip', onMobile ? 'bottom' : 'right')}</span></label></div>
+                            </div>
+                            <div class="setting neighbors-inner neighbors-inner-2">
+                                <div class="${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-remove-setting subsetting'} noscroll"><label class="checkbox noscroll ${(viewOnly || inEntry || locked) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${settings[setting]['remove'] ? "checked" : ''} class='noscroll' onclick="checkOffNeighbourOption('remove')" ${(viewOnly || inEntry || locked) ? "disabled" : ''} /><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">...remove all rollable chunk markings from my map</span></label></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                $('.' + category.replaceAll(/ /g, '_') + '-category').append(outputHtml);
+                handleNeighboursDisabling();
             } else {
                 $('.' + category.replaceAll(/ /g, '_') + '-category').append(`<div class="setting ${setting.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-setting'} noscroll"><label class="checkbox noscroll ${(viewOnly || inEntry || locked || settingStructure[category][setting] === false) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${settings[setting] ? "checked" : ''} class='noscroll' onclick="checkOffSettings()" ${(viewOnly || inEntry || locked || settingStructure[category][setting] === false) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll">${settingNames[setting]}</span></label></div>`);
             }
@@ -11179,7 +11015,7 @@ let showSettings = function(keepSettingsClosed) {
         });
     });
     checkOffSettings(false, 'startup');
-    $('#myModal7').show();
+    $('#settingsModal').show();
     document.getElementById('settings-data').scrollTop = 0;
     modalOutsideTime = Date.now();
     !keepSettingsClosed && settingsMenu();
@@ -11188,6 +11024,45 @@ let showSettings = function(keepSettingsClosed) {
 // Checks off rolling option by name
 let checkOffRollingOption = function(inputName) {
     settings['rollingChunksOptions'][inputName] = $(`.rollingchunksoptions-${inputName}-setting input`).prop('checked');
+    setData();
+}
+
+// Checks off neighbour option by name
+let checkOffNeighbourOption = function(inputName) {
+    settings['chunkNeighboursOptions'][inputName] = $(`.chunkneighboursoptions-${inputName}-setting input`).prop('checked');
+    if (inputName === 'neighbors' && !settings['chunkNeighboursOptions'][inputName]) {
+        $(`.neighbors-inner-1 .setting input`).prop('checked', false);
+        settings['chunkNeighboursOptions']['walkableRollable'] = false;
+        settings['chunkNeighboursOptions']['autoWalkableRollable'] = false;
+    }
+    handleNeighboursDisabling();
+    setData();
+}
+
+// Helper function to handle disabling parts of the neighbours settings
+let handleNeighboursDisabling = function() {
+    if (settings['chunkNeighboursOptions']['remove'] && !settings['chunkNeighboursOptions']['neighbors']) {
+        $(`.neighbors-inner-1`).addClass('disabled-neighbors');
+        $(`.neighbors-inner-1 input`).prop('disabled', true);
+    } else {
+        $(`.neighbors-inner-1`).removeClass('disabled-neighbors');
+        $(`.neighbors-inner-1 input`).prop('disabled', false);
+    }
+    if (settings['chunkNeighboursOptions']['neighbors']) {
+        $(`.neighbors-inner-2`).addClass('disabled-neighbors');
+        $(`.neighbors-inner-2 input`).prop('disabled', true);
+        $(`.neighbors-inner-1 .setting`).removeClass('disabled-neighbors');
+        $(`.neighbors-inner-1 .setting input`).prop('disabled', false);
+    } else {
+        $(`.neighbors-inner-2`).removeClass('disabled-neighbors');
+        $(`.neighbors-inner-2 input`).prop('disabled', false);
+        $(`.neighbors-inner-1 .setting input`).prop('disabled', true);
+        if (!settings['chunkNeighboursOptions']['remove']) {
+            $(`.neighbors-inner-1 .setting`).addClass('disabled-neighbors');
+        } else {
+            $(`.neighbors-inner-1 .setting`).removeClass('disabled-neighbors');
+        }
+    }
 }
 
 // Changes the active challenges color
@@ -11200,6 +11075,7 @@ let changeChallengeColor = function() {
     $('.tasks-checkmark').css({ 'color': settings['completedTaskColor'] });
     setData();
     setTaskNum();
+    searchActiveTasksFunc();
 }
 
 // Resets the active challenges color
@@ -11243,6 +11119,7 @@ let changeDefaultChunkinfo = function() {
 // Shows chunk history
 let showChunkHistory = function() {
     if (!inEntry && !importMenuOpen && !manualModalOpen && !detailsModalOpen && !notesModalOpen && !highscoreMenuOpen && !helpMenuOpen) {
+        modal.generate('chunkHistoryModal', onMobile);
         onMobile && hideMobileMenu();
         chunkHistoryModalOpen = true;
         $('#chunkhistory-data-inner').empty();
@@ -11338,7 +11215,7 @@ let showChunkHistory = function() {
             $('.canvas-graph-outer').hide();
             $('.average-rolltime-title').hide().text('');
         }
-        $('#myModal18').show();
+        $('#chunkHistoryModal').show();
         document.getElementById('chunkhistory-data').scrollTop = 0;
         modalOutsideTime = Date.now();
     }
@@ -11364,7 +11241,7 @@ let switchBacklogContext = function(opt) {
     if (!(viewOnly || inEntry || locked) || testMode) {
         switch (opt) {
             case "unbacklog": unbacklogChallenge(backlogContextMenuChallenge, backlogContextMenuSkill); break;
-            case "edit note": showNotes(backlogContextMenuChallenge, backlogContextMenuSkill, backlog[backlogContextMenuSkill][backlogContextMenuChallenge]); break;
+            case "edit note": showNotes(backlogContextMenuChallenge, backlogContextMenuSkill, backlog[backlogContextMenuSkill][decodeQueryParam(backlogContextMenuChallenge)]); break;
             case "details": showDetails(encodeRFC5987ValueChars(backlogContextMenuChallenge), backlogContextMenuSkill, ''); break;
         }
     }
@@ -11384,6 +11261,15 @@ let switchManualPrimaryContext = function(opt) {
         calcCurrentChallengesCanvas(true);
     }
     $(".primarymethods-context-menu").hide(100);
+}
+
+// Selects correct manual primary context menu item
+let switchTrainingMethodsContext = function(opt) {
+    if (opt !== 'cancel') {
+        backlogChallenge(trainingMethodsContextMenuChallenge, trainingMethodsContextMenuSkill, '');
+        viewPrimaryMethodsOrTasks(trainingMethodsContextMenuSkill, false);
+    }
+    $(".trainingmethods-context-menu").hide(100);
 }
 
 // Sends a challenge to the backlog
@@ -11458,7 +11344,7 @@ let backlogChallenge = function(challenge, skill, note, noUpdate) {
                 challengeArr.splice(index, 1);
                 if (highestChallengeLevel > 0) {
                     oldChallengeArr[skill] = highestChallenge;
-                    challengeArr.splice(index, 0, `<div class="challenge skill-challenge noscroll ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(highestChallenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges'][skill][highestChallenge]['Level']}] <span class="inner noscroll">${skill}</b>: ${highestChallenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(highestChallenge.split('|')[1])}" target="_blank">${highestChallenge.split('~')[1].split('|').join('')}</a>${highestChallenge.split('~')[2]}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(highestChallenge)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                    challengeArr.splice(index, 0, `<div class="challenge skill-challenge noscroll ${skill + '-challenge'} ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) && 'hide-backlog'} ${!activeSubTabs['skill'] ? 'stay-hidden' : ''}"><label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(highestChallenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges'][skill][highestChallenge]['Level']}] <span class="inner noscroll">${skill}</b>: ${highestChallenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(highestChallenge.split('|')[1])}" target="_blank">${highestChallenge.split('~')[1].split('|').join('')}</a>${highestChallenge.split('~')[2]}</span></span></label> <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(highestChallenge)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span></div>`);
                 }
             }
         });
@@ -11473,7 +11359,7 @@ let backlogChallenge = function(challenge, skill, note, noUpdate) {
             });
         }
         if (!!highestChallenge) {
-            $(`.panel-active .challenge.skill-challenge.${skill + '-challenge'}`).html(`<label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(highestChallenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges'][skill][highestChallenge]['Level']}] <span class="inner noscroll">${skill}</b>: ${highestChallenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(highestChallenge.split('|')[1])}" target="_blank">${highestChallenge.split('~')[1].split('|').join('')}</a>${highestChallenge.split('~')[2]}</span></span></label>` + ` <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(highestChallenge)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span>`);
+            $(`.panel-active .challenge.skill-challenge.${skill + '-challenge'}`).html(`<label class="checkbox noscroll ${(!testMode && (viewOnly || inEntry || locked)) ? "checkbox--disabled" : ''}"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${(!!checkedChallenges[skill] && !!checkedChallenges[skill][highestChallenge]) ? "checked" : ''} class='noscroll' onclick="checkOffChallenge('${skill}', '${encodeRFC5987ValueChars(highestChallenge)}')" ${(!testMode && (viewOnly || inEntry || locked)) ? "disabled" : ''}><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='none' stroke='currentColor' stroke-width='3' d='M1.73 12.91l6.37 6.37L22.79 4.59' /></svg></span></span><span class="radio__label noscroll"><b class="noscroll">[${chunkInfo['challenges'][skill][highestChallenge]['Level']}] <span class="inner noscroll">${skill}</b>: ${highestChallenge.split('~')[0]}<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(highestChallenge.split('|')[1])}" target="_blank">${highestChallenge.split('~')[1].split('|').join('')}</a>${highestChallenge.split('~')[2]}</span></span></label>` + ` <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openActiveContextMenu('${encodeRFC5987ValueChars(highestChallenge)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>`);
             $(`.panel-active .challenge.skill-challenge.${skill + '-challenge'}`).attr('onclick', `showDetails('${encodeRFC5987ValueChars(highestChallenge)}', '${skill}', 'current')`);
         } else {
             $(`.panel-active .challenge.skill-challenge.${skill + '-challenge'}`).remove();
@@ -11507,13 +11393,13 @@ let backlogChallenge = function(challenge, skill, note, noUpdate) {
     let backlogArr = setupBacklogArr();
     $('.panel-backlog').css({ 'min-height': '', 'font-size': '' }).removeClass('calculating').empty();
     $('.panel-backlog > i').css('line-height', '');
-    (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fas fa-archive"></i>Backlog Sources</span></div>`);
+    (testMode || !(viewOnly || inEntry || locked)) && $('.panel-backlog').append(`<div class='noscroll backlogSources-container'><span class='noscroll backlogSources' onclick='backlogSources()'><i class="fa-solid fa-archive"></i>Backlog Sources</span></div>`);
     $('.panel-backlog').append(...backlogArr);
     setData();
 }
 
 // Sets up the backlogArr for displaying
-let setupBacklogArr = function() {
+let setupBacklogArr = function(noEdit) {
     let backlogArr = [];
     !!backloggedSources && Object.keys(backloggedSources).forEach((type) => {
         Object.keys(backloggedSources[type]).forEach((el) => {
@@ -11523,23 +11409,23 @@ let setupBacklogArr = function() {
     !!backlog && Object.keys(backlog).forEach((skill) => {
         if (skill === 'Extra') {
             Object.keys(backlog[skill]).forEach((name) => {
-                backlogArr.push(`<div class="challenge noscroll ${'Extra-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                backlogArr.push(`<div class="challenge noscroll ${'Extra-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} ${!noEdit ? `<span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>` : ''}</div>`);
             });
         } else if (skill === 'Quest') {
             Object.keys(backlog[skill]).forEach((name) => {
-                backlogArr.push(`<div class="challenge noscroll ${'Quest-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Quest]</b> <b class="noscroll"><a class="link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2] === ' Complete the quest' ? '' : 'Up to step'} ${name.split('~')[2]} <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                backlogArr.push(`<div class="challenge noscroll ${'Quest-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Quest]</b> <b class="noscroll"><a class="link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2] === ' Complete the quest' ? '' : 'Up to step'} ${name.split('~')[2]} ${!noEdit ? `<span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>` : ''}</div>`);
             });
         } else if (skill === 'Diary') {
             Object.keys(backlog[skill]).forEach((name) => {
-                backlogArr.push(`<div class="challenge noscroll ${'Diary-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Diary]</b> <b class="noscroll"><a class="link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2]} <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                backlogArr.push(`<div class="challenge noscroll ${'Diary-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}">${name.split('~')[0]}<b class='noscroll'>[Diary]</b> <b class="noscroll"><a class="link" href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a></b>: ${name.split('~')[2]} ${!noEdit ? `<span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>` : ''}</div>`);
             });
         } else if (skill === 'BiS') {
             Object.keys(backlog[skill]).forEach((name) => {
-                backlogArr.push(`<div class="challenge noscroll ${'BiS-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}"><b class='noscroll'>[${!!chunkInfo['challenges']['BiS'] && !!chunkInfo['challenges']['BiS'][name] ? chunkInfo['challenges']['BiS'][name]['Label'] : 'BiS'}]</b> ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+                backlogArr.push(`<div class="challenge noscroll ${'BiS-' + name.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge'}"><b class='noscroll'>[${!!chunkInfo['challenges']['BiS'] && !!chunkInfo['challenges']['BiS'][name] ? chunkInfo['challenges']['BiS'][name]['Label'] : 'BiS'}]</b> ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(name.split('|')[1])}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} ${!noEdit ? `<span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>` : ''}</div>`);
             });
         } else {
-            !!chunkInfo['challenges'][skill] && Object.keys(backlog[skill]).forEach((name) => {
-                !!chunkInfo['challenges'][skill][name] && backlogArr.push(`<div class="challenge noscroll ${skill + '-challenge'}"> <b class="noscroll">[${chunkInfo['challenges'][skill][name]['Level']}] ${skill}</b>: ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} <span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fas fa-sliders-h noscroll"></i></span></div>`);
+            Object.keys(backlog[skill]).forEach((name) => {
+                backlogArr.push(`<div class="challenge noscroll ${skill + '-challenge'}"> <b class="noscroll">[${!!chunkInfo['challenges'][skill] && !!chunkInfo['challenges'][skill][name] ? chunkInfo['challenges'][skill][name]['Level'] : '?'}] ${skill}</b>: ${name.split('~')[0]}<a class='link' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl((name.split('|')[1]))}" target="_blank">${name.split('~')[1].split('|').join('')}</a>${name.split('~')[2]} ${!noEdit ? `<span class="burger noscroll${!testMode && (viewOnly || inEntry || locked) ? ' hidden-burger' : ''}" onclick="openBacklogContextMenu('${encodeRFC5987ValueChars(name)}', '${skill}')"><i class="fa-solid fa-sliders-h noscroll"></i></span>` : ''}</div>`);
             });
         }
     });
@@ -11616,7 +11502,7 @@ let uncompleteChallenge = function(challenge, skill) {
 }
 
 // Marks checked off challenge to save for later
-let checkOffChallenge = function(skill, line) {
+let checkOffChallenge = function(skill, line, skip) {
     line = decodeQueryParam(line);
     if (chunkInfo['challenges'].hasOwnProperty(skill) && chunkInfo['challenges'][skill].hasOwnProperty(line) && chunkInfo['challenges'][skill][line].hasOwnProperty('XpReward') && Object.keys(chunkInfo['challenges'][skill][line]['XpReward']).filter(skill => { return !skillNamesXp.includes(skill) }).length > 0 && (!assignedXpRewards.hasOwnProperty(skill) || !assignedXpRewards[skill].hasOwnProperty(line)) && $($('.' + skill + '-' + line.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge').find('input')[0]).prop('checked')) {
         let challengeLine = $('.' + skill + '-' + line.replaceAll(' ', '_').replace(/[!"#$%&'()*+,.\/:;<=>?@\[\\\]\^\`{|}~]/g, '').toLowerCase() + '-challenge');
@@ -11632,17 +11518,19 @@ let checkOffChallenge = function(skill, line) {
         } else {
             delete checkedChallenges[skill][line];
         }
-        $('.panel-active .challenge:has(input:checked)').addClass('hide-backlog');
-        $('.panel-active .challenge:not(:has(input:checked))').removeClass('hide-backlog');
-        oldSavedChallengeArr = [];
-        $('.panel-active').contents().each((i, val) => {
-            oldSavedChallengeArr.push($(val).html());
-        });
-        setupCurrentChallenges(tempChallengeArrSaved, true);
-        changeChallengeColor();
-        setData();
-        setTaskNum();
-        toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked);
+        if (!skip) {
+            $('.panel-active .challenge:has(input:checked)').addClass('hide-backlog');
+            $('.panel-active .challenge:not(:has(input:checked))').removeClass('hide-backlog');
+            Object.keys(activeSubTabs).forEach((subTab) => {
+                settings['hideChecked'] && actuallyHideChecked && $('.challenge.' + subTab + '-challenge').filter($(':not(.hide-backlog)')).length === 0 ? $('.marker-' + subTab).addClass('hide-marker') : $('.marker-' + subTab).removeClass('hide-marker');
+            });
+            setupCurrentChallenges(tempChallengeArrSaved, true);
+            changeChallengeColor();
+            setData();
+            setTaskNum();
+            toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked);
+            searchActiveTasksFunc();
+        }
     }
 }
 
@@ -11737,8 +11625,6 @@ let checkOffSettings = function(didRedo, startup) {
     toggleIds(settings['ids']);
     toggleVisibility(settings['highvis']);
     toggleTheme(settings['theme']);
-    toggleNeighbors(settings['neighbors'], startup);
-    toggleRemove(settings['remove'], startup);
     toggleRoll2(settings['roll2'], startup);
     toggleUnpick(settings['unpick'], startup);
     toggleRecent(settings['recent'], startup);
@@ -11747,6 +11633,7 @@ let checkOffSettings = function(didRedo, startup) {
     toggleTopButtons(settings['topButtons'], startup);
     toggleTaskSidebar(settings['taskSidebar'], startup);
     toggleHiddenTasks(settings['hideChecked'] && actuallyHideChecked);
+    toggleTaskSearchbar(settings['taskSearchbar'], startup);
     settings['hideChecked'] ? $(`.tasks-checkmark`).show() : $(`.tasks-checkmark`).hide();
     changeChallengeColor();
     if (!startup) {
@@ -11806,7 +11693,7 @@ let getQuestInfo = function(quest) {
         if (aboveground) {
             questChunks.push(chunkName);
             chunkName = chunkInfo['chunks'][encodeRFC5987ValueChars(chunkName)]['Nickname'] + ' (' + chunkName + ')';
-            $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[chunkId] && ' + valid-chunk'}">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(chunkId) + `')"><i class="quest-icon fas fa-crosshairs"></i></span> ` + `<span class="noscroll ${aboveground && ' + click'}" ${aboveground && `onclick="scrollToChunkCanvas(${chunkId})"`}>` + chunkName + '</span></div></b>');
+            $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[chunkId] && ' + valid-chunk'}">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(chunkId) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span> ` + `<span class="noscroll ${aboveground && ' + click'}" ${aboveground && `onclick="scrollToChunkCanvas(${chunkId})"`}>` + chunkName + '</span></div></b>');
         } else if (chunksPlus[chunkName.split('[+]')[0] + '[+]']) {
             $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll"><i class='noscroll'>Any ${chunkName.split('[+]x')[1] || 1} of:</i></div></b>`);
             chunksPlus[chunkName.split('[+]')[0] + '[+]'].forEach((plus) => {
@@ -11820,10 +11707,10 @@ let getQuestInfo = function(quest) {
                     questChunks.push(chunkNamePlus);
                     chunkNamePlus = chunkInfo['chunks'][encodeRFC5987ValueChars(chunkNamePlus)]['Nickname'] + ' (' + chunkNamePlus + ')';
                 }
-                $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[plus] && ' + valid-chunk'} valid-subchunk">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(plus) + `')"><i class="quest-icon fas fa-crosshairs"></i></span> ` + `<span class="noscroll ${abovegroundPlus && ' + click'}" ${abovegroundPlus && `onclick="scrollToChunkCanvas(${plus})"`}>` + chunkNamePlus + '</span></div></b>');
+                $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[plus] && ' + valid-chunk'} valid-subchunk">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(plus) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span> ` + `<span class="noscroll ${abovegroundPlus && ' + click'}" ${abovegroundPlus && `onclick="scrollToChunkCanvas(${plus})"`}>` + chunkNamePlus + '</span></div></b>');
             });
         } else {
-            $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[chunkId] && ' + valid-chunk'}">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(chunkId) + `')"><i class="quest-icon fas fa-crosshairs"></i></span> ` + `<span class="noscroll ${aboveground && ' + click'}" ${aboveground && `onclick="scrollToChunkCanvas(${chunkId})"`}>` + chunkName + '</span></div></b>');
+            $('.panel-questdata').append(`<b class="noscroll"><div class="noscroll ${!!unlocked[chunkId] && ' + valid-chunk'}">` + `<span onclick="redirectPanelCanvas('` + encodeRFC5987ValueChars(chunkId) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span> ` + `<span class="noscroll ${aboveground && ' + click'}" ${aboveground && `onclick="scrollToChunkCanvas(${chunkId})"`}>` + chunkName + '</span></div></b>');
         }
     });
 }
@@ -11879,6 +11766,7 @@ let checkMID = function(mid) {
         $('#pin-menu').show();
         $('.mid-old').focus();
         $('html, body').addClass('change-password');
+        document.title = 'Change Password - Chunk Picker V2';
     } else if (mid === 'about') {
         atHome = true;
         $('.loading, .ui-loader-header').remove();
@@ -11887,6 +11775,7 @@ let checkMID = function(mid) {
         onMobile && $('#about-menu').addClass('mobile');
         $('#about-menu').show();
         $('html, body').addClass('about');
+        document.title = 'About - Chunk Picker V2';
     } else if (mid === 'patch-notes') {
         atHome = true;
         $('.loading, .ui-loader-header').remove();
@@ -11895,6 +11784,7 @@ let checkMID = function(mid) {
         onMobile && $('#patch-menu').addClass('mobile');
         $('#patch-menu').show();
         $('html, body').addClass('patch');
+        document.title = 'Patch Notes Archive - Chunk Picker V2';
     } else if (mid === 'maps-list') {
         atHome = true;
         $('.loading, .ui-loader-header').remove();
@@ -11903,7 +11793,18 @@ let checkMID = function(mid) {
         onMobile && $('#maps-menu').addClass('mobile');
         $('#maps-menu').show();
         $('html, body').addClass('maps');
+        document.title = 'Maps List - Chunk Picker V2';
         loadMapsData();
+    } else if (mid === 'joining-pools') {
+        atHome = true;
+        $('.loading, .ui-loader-header').remove();
+        $('.menu, .menu2, .menu3, .menu4, .menu5, .menu6, .menu7, .menu8, .menu9, .menu10, .settings-menu, .topnav, #beta, .hiddenInfo, #entry-menu, #highscore-menu, #highscore-menu2, #import-menu, #help-menu, .canvasDiv, .menu11, .menu12, .menu13, .menu14').hide();
+        $('#home-menu, .entry-home-menu-container, .entry-home-menu-extra').hide();
+        onMobile && $('#pools-menu').addClass('mobile');
+        $('#pools-menu').show();
+        $('html, body').addClass('pools');
+        document.title = 'Joining Pools - Chunk Picker V2';
+        loadPoolsData();
     } else if (mid === '404') {
         atHome = true;
         $('.loading, .ui-loader-header').remove();
@@ -11913,7 +11814,8 @@ let checkMID = function(mid) {
         $('#a404-menu').show();
         $('html, body').addClass('a404');
         $('.a404-address').text(window.location.href.split('?')[1]);
-    } else if (mid) {
+        document.title = '404 - Chunk Picker V2';
+    } else if (mid && !['.', '#', '$', '[', ']'].some((char) => mid.includes(char))) {
         if (mid.split('-')[1] === 'view') {
             mid = mid.split('-')[0];
             viewOnly = true;
@@ -11935,17 +11837,17 @@ let checkMID = function(mid) {
                             let formattedData = {};
                             data.split('\n').forEach((row, i) => {
                                 if (i !== 0) {
-                                    formattedData[row.split(',')[0].toLowerCase()] = { 'mapcode': row.split(',')[1], 'isInClan': row.split(',')[2].trim() === 'TRUE' };
+                                    formattedData[row.split(',')[0].toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')] = { 'mapcode': row.split(',')[1], 'isInClan': row.split(',')[2].trim() === 'TRUE' };
                                 }
                             });
-                            if (formattedData.hasOwnProperty(mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' '))) {
-                                window.location.replace(window.location.href.split('?')[0] + '?' + formattedData[mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ')].mapcode);
-                            } else if (contentCreators.hasOwnProperty(mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' '))) {
-                                window.location.assign(window.location.href.split('?')[0] + '?' + contentCreators[mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ')]);
+                            if (formattedData.hasOwnProperty(mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' '))) {
+                                window.location.replace(window.location.href.split('?')[0] + '?' + formattedData[mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')].mapcode + (viewOnly ? '-view' : ''));
+                            } else if (contentCreators.hasOwnProperty(mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' '))) {
+                                window.location.assign(window.location.href.split('?')[0] + '?' + contentCreators[mid.toLowerCase().replaceAll('%20', ' ').replaceAll('_', ' ').replaceAll('-', ' ').replaceAll('[+]', ' ').replaceAll('+', ' ')] + (viewOnly ? '-view' : ''));
                             } else {
                                 databaseRef.child('mapids/' + mid.toLowerCase()).once('value', function(snap4) {
                                     if (!!snap4.val()) {
-                                        window.location.replace(window.location.href.split('?')[0] + '?' + mid.toLowerCase());
+                                        window.location.replace(window.location.href.split('?')[0] + '?' + mid.toLowerCase() + (viewOnly ? '-view' : ''));
                                     } else {
                                         atHome = true;
                                         $('.loading, .ui-loader-header').remove();
@@ -11970,6 +11872,8 @@ let checkMID = function(mid) {
             }
             setupMap();
         });
+    } else if (mid) {
+        window.location.replace(window.location.href.split('?')[0] + '?' + mid.toLowerCase().replace(/\.|\#|$|\[|\]/g, '') + (viewOnly ? '-view' : ''));
     } else {
         atHome = true;
         $('.menu, .menu2, .menu3, .menu4, .menu5, .menu6, .menu7, .menu8, .menu9, .menu10, .menu11, .settings-menu, .topnav, #beta, .hiddenInfo, #entry-menu, #highscore-menu, #highscore-menu2, #import-menu, #help-menu, .canvasDiv, .gomobiletasks, .menu12, .menu13, .menu14').hide();
@@ -12086,6 +11990,20 @@ let preloadImages = async function(imgs) {
     await Promise.all(load);
 }
 
+// Helps combine manualMonsters with randomLoot
+let manualMonsterCombiner = function(manualMonsterIn, newDataIn) {
+    if (!manualMonsterIn) {
+        manualMonsterIn = {};
+    }
+    !!newDataIn && Object.keys(newDataIn).filter((item) => !manualMonsterIn.hasOwnProperty('Items') || !manualMonsterIn['Items'].hasOwnProperty(item)).forEach((item) => {
+        if (!manualMonsterIn.hasOwnProperty('Items')) {
+            manualMonsterIn['Items'] = {};
+        }
+        manualMonsterIn['Items'][item] = false;
+    });
+    return manualMonsterIn;
+}
+
 // Helps with loadData
 let preloadHelper = function(snap, childName) {
     let snapDiff;
@@ -12132,7 +12050,11 @@ let loadData = async function(startup) {
     globalValids = {};
     setCodeItems();
 
-    rollableQuests = JSON.parse(localStorage.getItem(`rollableQuests-${mid}`)) || {};
+    const response2 = await fetch('./tasksMap.json');
+    const data2 = await response2.json();
+    tasksMap = data2;
+    tasksMapReverse = Object.fromEntries(Object.entries(data2).map(([name, id]) => [id, name]));
+
     skillNames.forEach((skill) => {
         if (!chunkInfo['challenges'][skill]) {
             chunkInfo['challenges'][skill] = {};
@@ -12157,7 +12079,9 @@ let loadData = async function(startup) {
                 if (innerCount === 0 || chunkOrder[chunkOrderArr[innerCount]] !== chunkOrder[chunkOrderArr[innerCount - 1]] || chunkOrderArr[innerCount - 1] - chunkOrderArr[innerCount] > 10000) {
                     let tempDate = new Date();
                     tempDate.setTime(chunkOrderArr[innerCount]);
-                    $('#recentChunks' + count).html('<span class="time">' + tempDate.toDateString().split(' ')[1] + ' ' + tempDate.toDateString().split(' ')[2] + ': </span><span class="chunk' + (chunkOrder[chunkOrderArr[innerCount]] ? '' : 'none') + '" onclick="recentChunkCanvas(recentChunks' + count + ')">' + chunkOrder[chunkOrderArr[innerCount]] + '</span>');
+                    $('#recentChunks' + count).html('<span class="time"></span><span class="chunk' + (DOMPurify.sanitize(chunkOrder[chunkOrderArr[innerCount]], { ALLOWED_TAGS: [], ALLOWED_ATTR: [] }) ? '' : 'none') + '" onclick="recentChunkCanvas(recentChunks' + count + ')"></span>');
+                    $('#recentChunks' + count + ' .time').text(tempDate.toDateString().split(' ')[1] + ' ' + tempDate.toDateString().split(' ')[2] + ': ');
+                    $('#recentChunks' + count + ' .chunk').text(chunkOrder[chunkOrderArr[innerCount]]);
                     notFound = false;
                 }
                 innerCount++;
@@ -12212,14 +12136,30 @@ let loadData = async function(startup) {
             settingsTemp['info'] = true;
         }
 
+        if (!settingsTemp.hasOwnProperty('chunkNeighboursOptions')) {
+            if (settingsTemp.hasOwnProperty('autoWalkableRollable')) {
+                settingsTemp['chunkNeighboursOptions'] = {
+                    "neighbors": settingsTemp['neighbors'],
+                    "walkableRollable": settingsTemp['walkableRollable'],
+                    "autoWalkableRollable": settingsTemp['autoWalkableRollable'],
+                    "remove": settingsTemp['remove']
+                };
+            } else {
+                settingsTemp['chunkNeighboursOptions'] = {
+                    "neighbors": true,
+                    "walkableRollable": true,
+                    "autoWalkableRollable": false,
+                    "remove": false
+                };
+            }
+        }
+
         Object.keys(settingsTemp).forEach((setting) => {
             settings[setting] = settingsTemp[setting];
         });
         toggleIds(settings['ids']);
         toggleVisibility(settings['highvis']);
         toggleTheme(settings['theme']);
-        toggleNeighbors(settings['neighbors'], 'startup');
-        toggleRemove(settings['remove'], 'startup');
         toggleRoll2(settings['roll2'], 'startup');
         toggleUnpick(settings['unpick'], 'startup');
         toggleRecent(settings['recent'], 'startup');
@@ -12227,6 +12167,7 @@ let loadData = async function(startup) {
         toggleChunkTasks(settings['chunkTasks'], 'startup');
         toggleTopButtons(settings['topButtons'], 'startup');
         toggleTaskSidebar(settings['taskSidebar'], 'startup');
+        toggleTaskSearchbar(settings['taskSearchbar'], 'startup');
         settings['hideChecked'] ? $(`.tasks-checkmark`).show() : $(`.tasks-checkmark`).hide();
     });
     myRef.child('userName').once('value', function(snap) {
@@ -12240,9 +12181,12 @@ let loadData = async function(startup) {
     });
     myRef.child('topbarSelection').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'topbarSelection');
-        topbarSelection = snap.val() || ['Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'WiseOldMan', 'Settings'];
+        topbarSelection = snap.val() || ['Help', 'Patreon', 'Map Notes', 'Patch Notes', 'Discord', 'Report a Bug', 'WiseOldMan', 'Settings'];
         if (topbarSelection.includes('Chunk Stats')) {
             topbarSelection[topbarSelection.indexOf('Chunk Stats')] = 'WiseOldMan';
+        }
+        if (topbarSelection.length === 7) {
+            topbarSelection.unshift('Help');
         }
         manageTopbar();
         if (snapDiff === false) return;
@@ -12272,11 +12216,6 @@ let loadData = async function(startup) {
         let snapDiff = preloadHelper(snap, 'manualPrimary');
         if (snapDiff === false) return;
         manualPrimary = decodeObject(snap.val()) || {};
-    });
-    myRef.child('randomLoot').once('value', function(snap) {
-        let snapDiff = preloadHelper(snap, 'randomLoot');
-        if (snapDiff === false) return;
-        randomLoot = decodeObject(snap.val()) || {};
     });
     myRef.child('chunks').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'chunks');
@@ -12349,6 +12288,7 @@ let loadData = async function(startup) {
         let snapDiff = preloadHelper(snap, 'chunkinfo/checkedChallenges');
         if (snapDiff === false) return;
         checkedChallenges = !!snap.val() ? decodeObject(snap.val()) : {};
+        !initialLoaded && chunkTasksOn && setupCurrentChallengesFromSaved();
     });
     myRef.child('chunkinfo/completedChallenges').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'chunkinfo/completedChallenges');
@@ -12398,7 +12338,13 @@ let loadData = async function(startup) {
     myRef.child('chunkinfo/manualMonsters').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'chunkinfo/manualMonsters');
         if (snapDiff === false) return;
-        manualMonsters = !!snap.val() ? decodeObject(snap.val()) : {};
+        manualMonsters = decodeObject(snap.val()) || {};
+        myRef.child('randomLoot').once('value', function(snap) {
+            let snapDiff = preloadHelper(snap, 'randomLoot');
+            if (snapDiff === false) return;
+            manualMonsters = manualMonsterCombiner(manualMonsters, decodeObject(snap.val()));
+            randomLoot = {};
+        });
     });
     myRef.child('chunkinfo/slayerLocked').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'chunkinfo/slayerLocked');
@@ -12430,12 +12376,12 @@ let loadData = async function(startup) {
         if (snapDiff === false) return;
         checkedAllTasks = !!snap.val() ? decodeObject(snap.val()) : {};
     });
-    myRef.child('chunkinfo/oldSavedChallengeArr').once('value', function(snap) {
-        let snapDiff = preloadHelper(snap, 'chunkinfo/oldSavedChallengeArr');
+    myRef.child('chunkinfo/activeTasks').once('value', function(snap) {
+        let snapDiff = preloadHelper(snap, 'chunkinfo/activeTasks');
         if (snapDiff === false) return;
-        oldSavedChallengeArr = !!snap.val() ? decodeObject(snap.val()) : [];
-        if (oldSavedChallengeArr.length > 0) {
-            !initialLoaded && chunkTasksOn && setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true);
+        activeTasks = !!snap.val() ? decodeObject(snap.val()) : {};
+        if (Object.keys(activeTasks).length > 0) {
+            !initialLoaded && chunkTasksOn && setupCurrentChallengesFromSaved();
         }
     });
     myRef.child('chunkinfo/assignedXpRewards').once('value', function(snap) {
@@ -12644,13 +12590,147 @@ let createPluginOutput = function() {
     });
 }
 
+// Converts given list of tasks into id-denotation
+let convertToIds = function(obj) {
+    if (!obj) return obj;
+    let translatedObj = {};
+    Object.keys(obj).forEach((skill) => {
+        translatedObj[skill] = {};
+        !!obj[skill] && Object.keys(obj[skill]).forEach((name) => {
+            let key = name;
+            if (tasksMap.hasOwnProperty(name)) {
+                key = tasksMap[name];
+            }
+            let value = obj[skill][name];
+            if (tasksMap.hasOwnProperty(obj[skill][name])) {
+                value = tasksMap[obj[skill][name]];
+            }
+            translatedObj[skill][key] = value;
+        });
+    });
+    return translatedObj;
+}
+
 // Stores data in Firebase
 let setData = function() {
-    if (onTestServer || testMode || recentlyTestMode) {
+    if (onTestServer || testMode || recentlyTestMode || !signedIn) {
         return;
     }
     createPluginOutput();
-    if (signedIn && firebase.auth().currentUser) {
+    Object.keys(rules).forEach((rule) => {
+        if (rules[rule] === undefined) {
+            rules[rule] = false;
+        }
+    });
+
+    let unlockedJson = {};
+    !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => { return tempChunks['unlocked'][chunkId] !== 'undefined' && tempChunks['unlocked'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
+        unlockedJson[chunkId] = chunkId;
+    });
+    let walkableUnlockedChunks;
+    if (highscoreEnabled || true) {
+        walkableUnlockedChunks = 0;
+        chunkInfo['walkableChunks'].forEach((chunkId) => {
+            if (unlockedJson.hasOwnProperty(chunkId)) {
+                walkableUnlockedChunks++;
+            }
+        });
+    }
+
+    let selectedJson = {};
+    !!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { return tempChunks['selected'][chunkId] !== 'undefined' && tempChunks['selected'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
+        selectedJson[chunkId] = tempSelectedChunks.indexOf(chunkId) + 1;
+    });
+
+    let potentialJson = {};
+    !!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => { return tempChunks['potential'][chunkId] !== 'undefined' && tempChunks['potential'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
+        potentialJson[chunkId] = chunkId;
+    });
+
+    let blacklistedJson = {};
+    !!tempChunks['blacklisted'] && Object.keys(tempChunks['blacklisted']).filter(chunkId => { return tempChunks['blacklisted'][chunkId] !== 'undefined' && tempChunks['blacklisted'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
+        blacklistedJson[chunkId] = chunkId;
+    });
+
+    setSnap = {
+        ...setSnap,
+        rules: rules,
+        recent: encodeObject(recent, true),
+        recentTime: encodeObject(recentTime, true),
+        randomLoot: encodeObject(randomLoot, true),
+        friends: encodeObject(friends, true),
+        friendsAlt: encodeObject(friendsAlt, true),
+        chunkNotes: encodeObject(chunkNotes, true),
+        pluginOutput,
+        topbarSelection,
+        recentFancyRollTime,
+        userTasks: encodeObject(userTasks, true),
+        manualPrimary: encodeObject(manualPrimary, true),
+        settings: {
+            'chunkNeighboursOptions': settings['chunkNeighboursOptions'],
+            'roll2': roll2On,
+            'unpick': unpickOn,
+            'randomStartAlways': settings['randomStartAlways'],
+            'recent': recentOn,
+            'cinematicRoll': settings['cinematicRoll'],
+            'highscoreEnabled': highscoreEnabled,
+            'chunkTasks': chunkTasksOn, 'topButtons': topButtonsOn,
+            'completedTaskColor': settings['completedTaskColor'],
+            'defaultStickerColor': settings['defaultStickerColor'],
+            'unlockedBorderColor': settings['unlockedBorderColor'],
+            'completedTaskStrikethrough': settings['completedTaskStrikethrough'],
+            'taskSidebar': settings['taskSidebar'],
+            'allTasks': settings['allTasks'],
+            'startingChunk': settings['startingChunk'],
+            'numTasksPercent': settings['numTasksPercent'],
+            'help': !(!helpMenuOpen && !helpMenuOpenSoon),
+            'patchNotes': (!patchNotesOpen && !patchNotesOpenSoon) ? patchNotesVersion : settings['patchNotes'],
+            'mapIntro': !mapIntroOpen && !mapIntroOpenSoon,
+            'theme': theme,
+            'newTasks': settings['newTasks'],
+            'hideChecked': settings['hideChecked'],
+            'shiftUnlock': settings['shiftUnlock'],
+            rollWarning: settings['rollWarning'],
+            optOutSections: settings['optOutSections'],
+            info: chunkInfoOn,
+            'rollingChunksOptions': settings['rollingChunksOptions'],
+            'defaultChunkinfo': settings['defaultChunkinfo'],
+            'taskSearchbar': settings['taskSearchbar']
+        },
+        chunkinfo: {
+            checkedChallenges: encodeObject(convertToIds(checkedChallenges), true),
+            completedChallenges: encodeObject(convertToIds(completedChallenges), true),
+            backlog: encodeObject(convertToIds(backlog), true),
+            possibleAreas: encodeObject(possibleAreas, true),
+            manualTasks: encodeObject(manualTasks, true),
+            manualEquipment: encodeObject(manualEquipment, true),
+            backloggedSources: encodeObject(backloggedSources, true),
+            altChallenges: encodeObject(convertToIds(altChallenges), true),
+            manualMonsters: encodeObject(manualMonsters, true),
+            slayerLocked: encodeObject(slayerLocked, true),
+            constructionLocked: encodeObject(constructionLocked, true),
+            passiveSkill: encodeObject(passiveSkill, true),
+            maxSkill: encodeObject(maxSkill, true),
+            assignedXpRewards: encodeObject(assignedXpRewards, true),
+            manualAreas: encodeObject(manualAreas, true),
+            manualSections: encodeObject(manualSections, true),
+            prevValueLevelInput: encodeObject(prevValueLevelInput, true),
+            checkedAllTasks: encodeObject(convertToIds(checkedAllTasks), true),
+            activeTasks: encodeObject(convertToIds(activeTasks), true)
+        },
+        chunks: {
+            unlocked: unlockedJson,
+            selected: selectedJson,
+            potential: potentialJson,
+            blacklisted: blacklistedJson,
+            stickered,
+            stickeredNotes: encodeObject(stickeredNotes, true),
+            stickeredColors
+        },
+    };
+    let databaseObject = JSON.parse(JSON.stringify(setSnap));
+    delete databaseObject['chunkOrder'];
+    if (firebase.auth().currentUser) {
         myRef.child('test').set(null, (error) => {
             if (error) {
                 regainConnectivity(() => {
@@ -12658,121 +12738,13 @@ let setData = function() {
                     return;
                 });
             } else {
-                Object.keys(rules).forEach((rule) => {
-                    if (rules[rule] === undefined) {
-                        rules[rule] = false;
-                    }
-                });
-
-                let unlockedJson = {};
-                !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => { return tempChunks['unlocked'][chunkId] !== 'undefined' && tempChunks['unlocked'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                    unlockedJson[chunkId] = chunkId;
-                });
-                let walkableUnlockedChunks;
-                if (highscoreEnabled || true) {
-                    walkableUnlockedChunks = 0;
-                    chunkInfo['walkableChunks'].forEach((chunkId) => {
-                        if (unlockedJson.hasOwnProperty(chunkId)) {
-                            walkableUnlockedChunks++;
-                        }
-                    });
-                }
-
-                let selectedJson = {};
-                !!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { return tempChunks['selected'][chunkId] !== 'undefined' && tempChunks['selected'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                    selectedJson[chunkId] = tempSelectedChunks.indexOf(chunkId) + 1;
-                });
-
-                let potentialJson = {};
-                !!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => { return tempChunks['potential'][chunkId] !== 'undefined' && tempChunks['potential'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                    potentialJson[chunkId] = chunkId;
-                });
-
-                let blacklistedJson = {};
-                !!tempChunks['blacklisted'] && Object.keys(tempChunks['blacklisted']).filter(chunkId => { return tempChunks['blacklisted'][chunkId] !== 'undefined' && tempChunks['blacklisted'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                    blacklistedJson[chunkId] = chunkId;
-                });
-
-                setSnap = {
-                    ...setSnap,
-                    rules: rules,
-                    recent: encodeObject(recent, true),
-                    recentTime: encodeObject(recentTime, true),
-                    randomLoot: encodeObject(randomLoot, true),
-                    friends: encodeObject(friends, true),
-                    friendsAlt: encodeObject(friendsAlt, true),
-                    chunkNotes: encodeObject(chunkNotes, true),
-                    pluginOutput,
-                    topbarSelection,
-                    recentFancyRollTime,
-                    userTasks: encodeObject(userTasks, true),
-                    manualPrimary: encodeObject(manualPrimary, true),
-                    settings: { 'neighbors': autoSelectNeighbors, 'walkableRollable': settings['walkableRollable'], 'autoWalkableRollable': settings['autoWalkableRollable'], 'remove': autoRemoveSelected, 'roll2': roll2On, 'unpick': unpickOn, 'randomStartAlways': settings['randomStartAlways'], 'recent': recentOn, 'cinematicRoll': settings['cinematicRoll'], 'highscoreEnabled': highscoreEnabled, 'chunkTasks': chunkTasksOn, 'topButtons': topButtonsOn, 'completedTaskColor': settings['completedTaskColor'], 'defaultStickerColor': settings['defaultStickerColor'], 'unlockedBorderColor': settings['unlockedBorderColor'], 'completedTaskStrikethrough': settings['completedTaskStrikethrough'], 'taskSidebar': settings['taskSidebar'], 'allTasks': settings['allTasks'], 'startingChunk': settings['startingChunk'], 'numTasksPercent': settings['numTasksPercent'], 'help': !(!helpMenuOpen && !helpMenuOpenSoon), 'patchNotes': (!patchNotesOpen && !patchNotesOpenSoon) ? patchNotesVersion : settings['patchNotes'], 'mapIntro': !mapIntroOpen && !mapIntroOpenSoon, 'theme': theme, 'newTasks': settings['newTasks'], 'hideChecked': settings['hideChecked'], 'shiftUnlock': settings['shiftUnlock'], rollWarning: settings['rollWarning'], optOutSections: settings['optOutSections'], info: chunkInfoOn, 'rollingChunksOptions': settings['rollingChunksOptions'], 'defaultChunkinfo': settings['defaultChunkinfo'] },
-                    chunkinfo: { checkedChallenges: encodeObject(checkedChallenges, true), completedChallenges: encodeObject(completedChallenges, true), backlog: encodeObject(backlog, true), possibleAreas: encodeObject(possibleAreas, true), manualTasks: encodeObject(manualTasks, true), manualEquipment: encodeObject(manualEquipment, true), backloggedSources: encodeObject(backloggedSources, true), altChallenges: encodeObject(altChallenges, true), manualMonsters: encodeObject(manualMonsters, true), slayerLocked: encodeObject(slayerLocked, true), constructionLocked: encodeObject(constructionLocked, true), passiveSkill: encodeObject(passiveSkill, true), maxSkill: encodeObject(maxSkill, true), oldSavedChallengeArr: encodeObject(decodeObject(oldSavedChallengeArr), true), assignedXpRewards: encodeObject(assignedXpRewards, true), manualAreas: encodeObject(manualAreas, true), manualSections: encodeObject(manualSections, true), prevValueLevelInput: encodeObject(prevValueLevelInput, true), checkedAllTasks: encodeObject(checkedAllTasks, true) },
-                    chunks: { unlocked: unlockedJson, selected: selectedJson, potential: potentialJson, blacklisted: blacklistedJson, stickered, stickeredNotes: encodeObject(stickeredNotes, true), stickeredColors },
-                };
-                myRef.update({...setSnap});
+                myRef.update({...databaseObject});
             }
         });
-        localStorage.setItem(`rollableQuests-${mid}`, JSON.stringify(rollableQuests));
-    } else if (signedIn && !firebase.auth().currentUser) {
+    } else {
         firebase.auth().signInWithEmailAndPassword('sourcechunk+' + mid + '@yandex.com', savedPin + mid).then(function() {
-            Object.keys(rules).forEach((rule) => {
-                if (rules[rule] === undefined) {
-                    rules[rule] = false;
-                }
-            });
-
-            let unlockedJson = {};
-            !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => { return tempChunks['unlocked'][chunkId] !== 'undefined' && tempChunks['unlocked'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                unlockedJson[chunkId] = chunkId;
-            });
-            let walkableUnlockedChunks;
-            if (highscoreEnabled || true) {
-                walkableUnlockedChunks = 0;
-                chunkInfo['walkableChunks'].forEach((chunkId) => {
-                    if (unlockedJson.hasOwnProperty(chunkId)) {
-                        walkableUnlockedChunks++;
-                    }
-                });
-            }
-
-            let selectedJson = {};
-            !!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { return tempChunks['selected'][chunkId] !== 'undefined' && tempChunks['selected'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                selectedJson[chunkId] = tempSelectedChunks.indexOf(chunkId) + 1;
-            });
-
-            let potentialJson = {};
-            !!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => { return tempChunks['potential'][chunkId] !== 'undefined' && tempChunks['potential'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                potentialJson[chunkId] = chunkId;
-            });
-
-            let blacklistedJson = {};
-            !!tempChunks['blacklisted'] && Object.keys(tempChunks['blacklisted']).filter(chunkId => { return tempChunks['blacklisted'][chunkId] !== 'undefined' && tempChunks['blacklisted'][chunkId] !== 'NaN' && chunkId !== 'undefined' && chunkId !== 'NaN' }).forEach((chunkId) => {
-                blacklistedJson[chunkId] = chunkId;
-            });
-
-            setSnap = {
-                ...setSnap,
-                rules: rules,
-                recent: encodeObject(recent, true),
-                recentTime: encodeObject(recentTime, true),
-                randomLoot: encodeObject(randomLoot, true),
-                friends: encodeObject(friends, true),
-                friendsAlt: encodeObject(friendsAlt, true),
-                chunkNotes: encodeObject(chunkNotes, true),
-                pluginOutput,
-                topbarSelection,
-                recentFancyRollTime,
-                userTasks: encodeObject(userTasks, true),
-                manualPrimary: encodeObject(manualPrimary, true),
-                settings: { 'neighbors': autoSelectNeighbors, 'walkableRollable': settings['walkableRollable'], 'autoWalkableRollable': settings['autoWalkableRollable'], 'remove': autoRemoveSelected, 'roll2': roll2On, 'unpick': unpickOn, 'randomStartAlways': settings['randomStartAlways'], 'recent': recentOn, 'cinematicRoll': settings['cinematicRoll'], 'highscoreEnabled': highscoreEnabled, 'chunkTasks': chunkTasksOn, 'topButtons': topButtonsOn, 'completedTaskColor': settings['completedTaskColor'], 'defaultStickerColor': settings['defaultStickerColor'], 'unlockedBorderColor': settings['unlockedBorderColor'], 'completedTaskStrikethrough': settings['completedTaskStrikethrough'], 'taskSidebar': settings['taskSidebar'], 'allTasks': settings['allTasks'], 'startingChunk': settings['startingChunk'], 'numTasksPercent': settings['numTasksPercent'], 'help': !(!helpMenuOpen && !helpMenuOpenSoon), 'patchNotes': (!patchNotesOpen && !patchNotesOpenSoon) ? patchNotesVersion : settings['patchNotes'], 'mapIntro': !mapIntroOpen && !mapIntroOpenSoon, 'theme': theme, 'newTasks': settings['newTasks'], 'hideChecked': settings['hideChecked'], 'shiftUnlock': settings['shiftUnlock'], rollWarning: settings['rollWarning'], optOutSections: settings['optOutSections'], info: chunkInfoOn, 'rollingChunksOptions': settings['rollingChunksOptions'], 'defaultChunkinfo': settings['defaultChunkinfo'] },
-                chunkinfo: { checkedChallenges: encodeObject(checkedChallenges, true), completedChallenges: encodeObject(completedChallenges, true), backlog: encodeObject(backlog, true), possibleAreas: encodeObject(possibleAreas, true), manualTasks: encodeObject(manualTasks, true), manualEquipment: encodeObject(manualEquipment, true), backloggedSources: encodeObject(backloggedSources, true), altChallenges: encodeObject(altChallenges, true), manualMonsters: encodeObject(manualMonsters, true), slayerLocked: encodeObject(slayerLocked, true), constructionLocked: encodeObject(constructionLocked, true), passiveSkill: encodeObject(passiveSkill, true), maxSkill: encodeObject(maxSkill, true), oldSavedChallengeArr: encodeObject(decodeObject(oldSavedChallengeArr), true), assignedXpRewards: encodeObject(assignedXpRewards, true), manualAreas: encodeObject(manualAreas, true), manualSections: encodeObject(manualSections, true), prevValueLevelInput: encodeObject(prevValueLevelInput, true), checkedAllTasks: encodeObject(checkedAllTasks, true) },
-                chunks: { unlocked: unlockedJson, selected: selectedJson, potential: potentialJson, blacklisted: blacklistedJson, stickered, stickeredNotes: encodeObject(stickeredNotes, true), stickeredColors },
-            };
-            myRef.update({...setSnap});
+            myRef.update({...databaseObject});
         }).catch(function(error) { console.error(error) });
-        localStorage.setItem(`rollableQuests-${mid}`, rollableQuests);
     }
 }
 
@@ -12800,6 +12772,7 @@ let rollMID = function(count) {
             rollCount++;
         }
         mid = charSet;
+        firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
         firebase.auth().fetchSignInMethodsForEmail('sourcechunk+' + mid + '@yandex.com').then(providers => {
             if (providers.length === 0) {
                 firebase.auth().createUserWithEmailAndPassword('sourcechunk+' + mid + '@yandex.com', savedPin + mid).then((userCredential) => {
@@ -12824,7 +12797,7 @@ let rollMID = function(count) {
                     rollMID(rollMidCount + 1);
                 } else {
                     $('#newmid').text('ERROR').css('color', 'red');
-                    $('.maybe-error-text').css('font-size', 16).css('color', 'red').html('An error has occurred. This error has been reported to the developers. Please contact <u>whitecatblack</u> on Discord for more information.');
+                    $('.maybe-error-text').css('font-size', 16).css('color', 'red').text('An error has occurred. This error has been reported to the developers. Please contact <u>whitecatblack</u> on Discord for more information.');
                     $('.link-outer').hide();
                     console.error('Error: Unable to generate untaken mapId.');
                     logError('Error: Unable to generate untaken mapId.');
@@ -12863,7 +12836,8 @@ let checkIfGoodFriend = function() {
 
 // Changes the lock state if pin is correct, otherwise displays error
 let changeLocked = function() {
-    $('#lock-unlock').prop('disabled', true).html('<i class="spin fas fa-spinner"></i>');
+    $('#lock-unlock').prop('disabled', true).html('<i class="spin fa-solid fa-spinner"></i>');
+    firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
     firebase.auth().fetchSignInMethodsForEmail('sourcechunk+' + mid + '@yandex.com').then((methods) => {
         if (!!methods && methods.length > 0) {
             setTimeout(function() {
@@ -12879,6 +12853,11 @@ let changeLocked = function() {
                     $('.lock-box').animate({ 'opacity': 0 });
                     setRecentLogin();
                     !doesPluginOutputExist && setData();
+                    myRef.child('mapCreationTimes/' + mid).once('value', function(snap) {
+                        if (!snap.val()) {
+                            databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                        }
+                    });
                     setTimeout(function() {
                         $('.lock-box').css('opacity', 1).hide();
                         $('.lock-opened, .pick, #toggleNeighbors, #toggleRemove, .toggleNeighbors.text, .toggleRemove.text, .import, .pinchange, .toggleNeighbors, .toggleRemove, .roll2toggle, .unpicktoggle, .recenttoggle, .taskstoggle, .highscoretoggle, .settingstoggle, .friendslist, .blacklist-mobile, .open-sticker-mobile').animate({ 'opacity': 1 });
@@ -12887,7 +12866,7 @@ let changeLocked = function() {
                         $('.open-manual-outer-container').animate({ 'opacity': 1 });
                         $('.dropdown-item-customize-topbar').animate({ 'opacity': 1 });
                         rules['Manually Complete Tasks'] && $('.open-complete-container').animate({ 'opacity': 1 });
-                        $('#lock-unlock').prop('disabled', false).html('Unlock');
+                        $('#lock-unlock').prop('disabled', false).text('Unlock');
                         locked = false;
                         helpMenuOpenSoon && helpFunc();
                         patchNotesOpenSoon && openPatchNotesModal();
@@ -12897,7 +12876,7 @@ let changeLocked = function() {
                     }, 500);
                 }).catch((error) => {
                     $('.lock-pin').addClass('animated shake wrong').select();
-                    $('#lock-unlock').prop('disabled', true).html('Unlock');
+                    $('#lock-unlock').prop('disabled', true).text('Unlock');
                 });
                 setTimeout(function() {
                     $('.lock-pin').removeClass('animated shake');
@@ -12922,7 +12901,7 @@ let changeLocked = function() {
                             userCredential.user.updateProfile({
                                 displayName: mid
                             });
-                            databaseRef.child('mapCreationTimes/' + charSet).set(new Date(userCredential.user.metadata.creationTime).getTime());
+                            databaseRef.child('mapCreationTimes/' + mid).set(new Date(userCredential.user.metadata.creationTime).getTime());
                             $('.center').css('margin-top', '15px');
                             $('.lock-opened, .pick, #toggleNeighbors, #toggleRemove, .toggleNeighbors.text, .toggleRemove.text, .import, .pinchange, .toggleNeighbors, .toggleRemove, .roll2toggle, .unpicktoggle, .recenttoggle, .taskstoggle, .highscoretoggle, .settingstoggle, .friendslist, .blacklist-mobile, .open-sticker-mobile').css('opacity', 0).show();
                             roll2On && $('.roll2').css('opacity', 0).show();
@@ -12939,7 +12918,7 @@ let changeLocked = function() {
                                 $('.open-manual-outer-container').animate({ 'opacity': 1 });
                                 $('.dropdown-item-customize-topbar').animate({ 'opacity': 1 });
                                 rules['Manually Complete Tasks'] && $('.open-complete-container').animate({ 'opacity': 1 });
-                                $('#lock-unlock').prop('disabled', false).html('Unlock');
+                                $('#lock-unlock').prop('disabled', false).text('Unlock');
                                 locked = false;
                                 helpMenuOpenSoon && helpFunc();
                                 patchNotesOpenSoon && openPatchNotesModal();
@@ -12949,7 +12928,7 @@ let changeLocked = function() {
                             }, 500);
                         }).catch((error) => {
                             $('.lock-pin').addClass('animated shake wrong').select();
-                            $('#lock-unlock').prop('disabled', true).html('Unlock');
+                            $('#lock-unlock').prop('disabled', true).text('Unlock');
                         });
                     }, 1000);
                     setTimeout(function() {
@@ -12958,7 +12937,7 @@ let changeLocked = function() {
                 } else {
                     setTimeout(function() {
                         $('.lock-pin').addClass('animated shake wrong').select();
-                        $('#lock-unlock').prop('disabled', true).html('Unlock');
+                        $('#lock-unlock').prop('disabled', true).text('Unlock');
                         setTimeout(function() {
                             $('.lock-pin').removeClass('animated shake');
                         }, 500);
@@ -12976,7 +12955,7 @@ let closePinBox = function() {
     setTimeout(function() {
         $('.lock-box').css('opacity', 1).hide();
         $('.lock-' + (locked ? 'closed' : 'opened')).animate({ 'opacity': 1 });
-        $('#lock-unlock').prop('disabled', false).html('Unlock');
+        $('#lock-unlock').prop('disabled', false).text('Unlock');
         lockBoxOpen = false;
     }, 500);
 }
