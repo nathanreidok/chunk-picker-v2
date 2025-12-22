@@ -263,6 +263,17 @@ const clueTiers = [
     'Elite',
     'Master'
 ];
+const slayerMasters = [
+    'Turael',
+    'Spria',
+    'Krystilia',
+    'Mazchna',
+    'Vannaka',
+    'Chaeldar',
+    'Konar quo Maten',
+    'Nieve',
+    'Duradel'
+];
 const clueStepAmounts = {
     'Beginner': {
         '1': 0.1,
@@ -303,6 +314,17 @@ let selectedOverlayClues = {
     'Elite': false,
     'Master': false
 };
+let selectedOverlaySlayerMasters = {
+    'Turael': false,
+    'Spira': false,
+    'Krystilia': false,
+    'Mazchna': false,
+    'Vannaka': false,
+    'Chaeldar': false,
+    'Konar quo Maten': false,
+    'Nieve': false,
+    'Duradel': false
+}
 
 // Imported data
 let boneItems = [];
@@ -1803,6 +1825,102 @@ let drawCanvas = function(ctxIn = ctx) {
     });
     ctxIn.restore();
 
+    ctxIn.save();
+    if (!!chunkInfo['mapOverlays'] && selectedOverlay === 'Slayer Chunks') {   
+        console.error(chunkInfo['chunks'])
+        const allSlayerTaskChunks = [...new Set([].concat(...Object.values(chunkInfo['codeItems']['slayerTaskChunks'])))];
+        
+        allSlayerTaskChunks.forEach((chunkId) => {
+            let {x, y} = convertToXY(chunkId);
+            if (highVisibilityMode) {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+            } else if (hoveredChunk === chunkId) {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+            } else {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.33)';
+            }
+            ctxIn.strokeStyle = 'rgba(170, 0, 0, 1)';
+            ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.drawImage(osrsStickers['slayer'], (dragTotalX + (totalZoom * ((x + 0.2) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.6), (totalZoom * (imgW / rowSize)) * (0.6));
+        });
+    }
+    ctxIn.restore();
+
+    if (!!chunkInfo['mapOverlays'] && selectedOverlay === 'Non-Slayer Chunks') {
+        let getChunkIcon = function(info) {
+            if (info['Sections']) {
+                let icon = 'music';
+                Object.values(info['Sections']).forEach(sectionInfo => {
+                    let sectionIcon = getChunkIcon(sectionInfo);
+                    if (sectionIcon !== 'music') {
+                        icon = sectionIcon;
+                        return;
+                    }
+                });
+                return icon;
+            }
+            if (info['Quest']) return 'quest';
+            if (info['Diary']) return 'diary';
+            // if (info.hasOwnProperty('Monster')) return true;
+            if (info['Shop']) return 'construction';
+            if (info['Connect']) return 'clue';
+
+            return 'music';
+        }
+
+        const allSlayerTaskChunks = [...new Set([].concat(...Object.values(chunkInfo['codeItems']['slayerTaskChunks'])))];
+        const nonSlayerTaskChunks = Object.entries(chunkInfo['chunks']).filter(([chunk, info]) =>
+            info.hasOwnProperty('Nickname')
+            && !allSlayerTaskChunks.includes(chunk)
+        );
+
+        nonSlayerTaskChunks.forEach(([chunkId, info]) => {
+            let chunkIcon = getChunkIcon(info);
+            if (chunkIcon === 'music')
+                return;
+
+            let {x, y} = convertToXY(chunkId);
+            if (highVisibilityMode) {
+                ctxIn.fillStyle = 'rgba(0, 255, 255, 0.25)';
+            } else if (hoveredChunk === infoLockedId) {
+                ctxIn.fillStyle = 'rgba(0, 255, 255, 0.25)';
+            } else {
+                ctxIn.fillStyle = 'rgba(0, 255, 255, 0.33)';
+            }
+            ctxIn.strokeStyle = 'rgb(0, 170, 170)';
+            ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.drawImage(osrsStickers[chunkIcon], (dragTotalX + (totalZoom * ((x + 0.2) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.6), (totalZoom * (imgW / rowSize)) * (0.6));
+        });
+    }
+
+    if (!!chunkInfo['mapOverlays'] && selectedOverlay === 'Slayer Masters') {
+        let slayerMasterChunks = [];
+        Object.entries(selectedOverlaySlayerMasters).forEach(([slayerMaster, selected]) => {
+            if (!selected) return;
+
+            Object.keys(chunkInfo['slayerMasterTasks'][slayerMaster]).forEach((monster) => {
+                slayerMasterChunks.push(...chunkInfo['codeItems']['slayerTaskChunks'][monster]);
+            });
+        });
+        slayerMasterChunks = [...new Set(slayerMasterChunks)];
+        slayerMasterChunks.forEach((chunkId) => {
+            let {x, y} = convertToXY(chunkId);
+            if (highVisibilityMode) {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+            } else if (hoveredChunk === chunkId) {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.25)';
+            } else {
+                ctxIn.fillStyle = 'rgba(255, 0, 0, 0.33)';
+            }
+            ctxIn.strokeStyle = 'rgba(170, 0, 0, 1)';
+            ctxIn.fillRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.strokeRect(dragTotalX + (totalZoom * (x * imgW / rowSize)), dragTotalY + (totalZoom * (y * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+            ctxIn.drawImage(osrsStickers['slayer'], (dragTotalX + (totalZoom * ((x + 0.2) * imgW / rowSize))), dragTotalY + (totalZoom * ((y + 0.2) * imgH / (fullSize / rowSize))), (totalZoom * (imgW / rowSize)) * (0.6), (totalZoom * (imgW / rowSize)) * (0.6));
+        });
+    }
+
     // Locked chunk
     if (infoLockedId !== -1) {
         let {x, y} = convertToXY(infoLockedId);
@@ -1946,7 +2064,7 @@ let drawCanvas = function(ctxIn = ctx) {
 
     // Overlays
     ctxIn.save();
-    !!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay] && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
+    !!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && selectedOverlay !== 'Slayer Chunks' && selectedOverlay !== 'Non-Slayer Chunks' && selectedOverlay !== 'Slayer Masters' && !!chunkInfo['mapOverlays'][selectedOverlay] && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
         if ((selectedOverlay !== 'Clues' || selectedOverlayClues[overlayEl.type]) && (selectedOverlayIds.length === 0 || i !== selectedOverlayId) && overlayEl.x >= 1024 && overlayEl.x <= 3967 && overlayEl.y >= 2496 && overlayEl.y <= 4159 && (!unlockedOverlayOnly || (!!tempChunks['unlocked'] && tempChunks['unlocked'].hasOwnProperty(convertToChunkNum(Math.floor((overlayEl.x - 1024)/64), (fullSize / rowSize) - Math.floor((overlayEl.y - 2496)/64) - 1))))) {
             ctxIn.textAlign = 'center';
             ctxIn.font = '900 ' + 36 + 'px "Font Awesome 6 Free"';
@@ -1968,7 +2086,7 @@ let drawCanvas = function(ctxIn = ctx) {
     ctxIn.restore();
 
     ctxIn.save();
-    if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay] && selectedOverlayIds.length !== 0) {
+    if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && selectedOverlay !== 'Slayer Chunks' && selectedOverlay !== 'Non-Slayer Chunks' && selectedOverlay !== 'Slayer Masters' && !!chunkInfo['mapOverlays'][selectedOverlay] && selectedOverlayIds.length !== 0) {
         let overlayEl = chunkInfo['mapOverlays'][selectedOverlay][selectedOverlayId];
         ctxIn.textAlign = 'center';
         ctxIn.font = '900 ' + 36 + 'px "Font Awesome 6 Free"';
@@ -2048,7 +2166,7 @@ let drawCanvas = function(ctxIn = ctx) {
     }
     ctxIn.restore();
 
-    if (selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task') {
+    if (selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && selectedOverlay !== 'Slayer Chunks' && selectedOverlay !== 'Non-Slayer Chunks' && selectedOverlay !== 'Slayer Masters') {
         $('#canvas').css('cursor', (hoveredOverlayIds.length !== 0 && !isHoveringOverlayMenu) || isHoveringClose || isHoveringLeft || isHoveringRight ? 'pointer' : 'auto');
     }
 
@@ -2415,7 +2533,7 @@ let handleMouseMove = function(e) {
         isHoveringOverlayMenu = overlayMenuLocation.length === 4 && currentX >= overlayMenuLocation[0] && currentY >= overlayMenuLocation[1] && currentX <= overlayMenuLocation[2] && currentY <= overlayMenuLocation[3];
 
         // Overlay hover
-        if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && !!chunkInfo['mapOverlays'][selectedOverlay]) {
+        if (!!chunkInfo['mapOverlays'] && selectedOverlay !== 'None' && selectedOverlay !== 'Locked Slayer Task|Slayer task' && selectedOverlay !== 'Slayer Chunks' && selectedOverlay !== 'Non-Slayer Chunks' && selectedOverlay !== 'Slayer Masters' && !!chunkInfo['mapOverlays'][selectedOverlay]) {
             hoveredOverlayIds = [];
             let lowestDistance = 100;
             e.target.id === 'canvas' && chunkInfo['mapOverlays'][selectedOverlay].forEach((overlayEl, i) => {
@@ -6776,6 +6894,29 @@ let calcFutureChallenges2 = function(valids, baseChunkDataLocal) {
     return challengeStr;
 }
 
+let showAllRollableSlayerTaskChunks = function() {
+    console.error('chunks', chunkInfo['chunks']);
+    const allSlayerTaskChunks = [...new Set([].concat(...Object.values(chunkInfo['codeItems']['slayerTaskChunks'])))];
+    allSlayerTaskChunks.forEach((chunkId) => {
+        recentChunks[chunkId] = chunkId;
+    });
+}
+
+let showAllUnrollableSlayerTaskChunks = function() {
+
+}
+
+let calcRollableSlayerTaskChunks = function() {
+    if (!slayerLocked) {
+        return;
+    }
+
+    const slayerChunks = chunkInfo['codeItems']['slayerTaskChunks'][slayerLocked.monster];
+    tempChunks['selected'] = [...new Set(slayerChunks)].sort().reduce((obj, chunkId, i) => ({ ...obj, [chunkId]: i+1 }), {});
+    tempSelectedChunks = Object.keys(tempChunks['selected']);
+    drawCanvas();
+}
+
 // Opens the expanded future challenges window
 let expandFutureChallenges = function(event) {
     event.stopPropagation();
@@ -7736,6 +7877,7 @@ let slayerLockedChange = function() {
     if (!doNotUpdate) {
         calcCurrentChallengesCanvas(true);
         setData();
+        // calcRollableSlayerTaskChunks();
     }
     doRefresh && openHighest2();
 }
@@ -7745,6 +7887,7 @@ let showSlayerLockOnMap = function() {
     highest2ModalOpen && closeHighest2();
     selectedOverlay = 'Locked Slayer Task|Slayer task';
     clearOverlayClues(true);
+    clearOverlaySlayerMasters(true);
     $('#map-marker-btn').addClass('notice-me');
 }
 
@@ -10507,10 +10650,27 @@ let selectOverlayClues = function(clueTier) {
     drawCanvas();
 }
 
+let selectOverlaySlayerMasters = function(slayerMaster) {
+    selectedOverlaySlayerMasters[slayerMaster] = !selectedOverlaySlayerMasters[slayerMaster];
+    if (Object.values(selectedOverlaySlayerMasters).filter(val => val).length === 0) {
+        selectedOverlay = 'None';
+    }
+    showOverlays(true);
+    drawCanvas();
+}
+
 // Clears all overlay clues
 let clearOverlayClues = function(justClear) {
     Object.keys(selectedOverlayClues).forEach((clueTier) => {
         selectedOverlayClues[clueTier] = false;
+    });
+    !justClear && showOverlays(true);
+    drawCanvas();
+}
+
+let clearOverlaySlayerMasters = function(justClear) {
+    Object.keys(selectedOverlaySlayerMasters).forEach((slayerMaster) => {
+        selectedOverlaySlayerMasters[slayerMaster] = false;
     });
     !justClear && showOverlays(true);
     drawCanvas();
@@ -10546,11 +10706,16 @@ let showOverlays = function(fromHelper) {
                 clueTiers.forEach((clueTier) => {
                     $('#overlays-data').append(`<div class="overlay noscroll ${clueTier.replaceAll(' ', '_') + '-overlay'} sub-overlay-entry"><label class="checkbox noscroll"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${selectedOverlayClues[clueTier] ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlay}'; selectOverlayClues('${clueTier}');"><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="checkbox__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(`${clueTier} ${overlay.toLowerCase()}`)}" target="_blank">${clueTier} ${overlay}</a>`}</span></label></div>`);
                 });
+            } else if (overlay === 'Slayer Masters') {
+                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll extra-space"><span class="radio__label noscroll">${overlay}</span></label></div>`);
+                slayerMasters.forEach((slayerMaster) => {
+                    $('#overlays-data').append(`<div class="overlay noscroll ${slayerMaster.replaceAll(' ', '_') + '-overlay'} sub-overlay-entry"><label class="checkbox noscroll"><span class="checkbox__input noscroll"><input type="checkbox" name="checkbox" ${selectedOverlaySlayerMasters[slayerMaster] ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlay}'; clearOverlayClues(); selectOverlaySlayerMasters('${slayerMaster}');"><span class="checkbox__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="checkbox__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(slayerMaster)}" target="_blank">${slayerMaster}</a>`}</span></label></div>`);
+                });
             } else if (overlay === 'Locked Slayer Task') {
                 let tooltipBase = `<span class="neighbors-question"><i class="fa-solid fa-question-circle question-help"></i></span>`;
-                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}${tooltip.generate('slayerOverlayTooltip', tooltipBase, 'slayerOverlayTooltip', onMobile ? 'bottom' : 'right')}</span></label></div>`);
+                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues(); clearOverlaySlayerMasters();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}${tooltip.generate('slayerOverlayTooltip', tooltipBase, 'slayerOverlayTooltip', onMobile ? 'bottom' : 'right')}</span></label></div>`); 
             } else {
-                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}</span></label></div>`);
+                $('#overlays-data').append(`<div class="overlay noscroll ${overlay.replaceAll(' ', '_') + '-overlay'}"><label class="radio noscroll"><span class="radio__input noscroll"><input type="radio" name="radio" ${(selectedOverlay === overlayText) ? "checked" : ''} class='noscroll' onclick="selectedOverlay='${overlayText}'; clearOverlayClues(); clearOverlaySlayerMasters();"><span class="radio__control noscroll"><svg viewBox='0 0 24 24' aria-hidden="true" focusable="false"><path fill='currentColor' stroke='currentColor' d='M 12 12 m -7.5 0 a 7.5 7.5 90 1 0 15 0 a 7.5 7.5 90 1 0 -15 0' /></svg></span></span><span class="radio__label noscroll">${overlay === 'None' ? overlay : `<a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(overlayLink)}" target="_blank">${overlay}</a>`}</span></label></div>`);
             }
         });
         $('#mapOverlaysModal').show();
@@ -12070,6 +12235,7 @@ let loadData = async function(startup) {
         let snapDiff = preloadHelper(snap, 'chunkOrder');
         if (snapDiff === false) return;
         chunkOrder = decodeObject(snap.val()) || [];
+        console.log('chunkOrder', chunkOrder)
         let chunkOrderArr = Object.keys(chunkOrder).sort().reverse();
         let innerCount = 0;
         let notFound = true;
@@ -12738,6 +12904,7 @@ let setData = function() {
                     return;
                 });
             } else {
+                console.log('db', databaseObject)
                 myRef.update({...databaseObject});
             }
         });

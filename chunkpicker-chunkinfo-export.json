@@ -65649,7 +65649,7 @@
 			"Unlock the ~|hot air balloon|~ to the Crafting Guild": {
 				"Category": ["Money Unlockables"],
 				"Label": "Permanent Unlockables",
-				"Chunks": ["11571-1"],
+				"Chunks": ["11571-1"], 
 				"Tasks": {
 					"Travel by ~|hot air balloon|~ to the Crafting Guild": "Firemaking"
 				},
@@ -193960,6 +193960,9 @@
 			{ "color": "#6bc71f", "x": 1503, "y": 3432 }
 		],
 		"Locked Slayer Task|Slayer task": [],
+		"Slayer Chunks": [],
+		"Non-Slayer Chunks": [],
+		"Slayer Masters": [],
 		"Clues": [
 			{ "color": "#763089", "text": "'A bag belt only?', he asked his balding brothers.", "type": "Hard", "x": 3058, "y": 3487 },
 			{ "color": "#b19b15", "text": "'See you in your dreams' said the vegetable man.", "type": "Elite", "x": 2608, "y": 3116 },
