@@ -632,6 +632,16 @@ button.menu2 {
     height: 2vw;
 }
 
+.menu11-2 {
+    position: fixed;
+    z-index: 98 !important;
+    bottom: min(10vw, 130px);
+    left: 10px;
+    width: auto;
+    height: 33.2px;
+    display: flex;
+}
+
 .map-marker-btn {
     background-color: var(--color1);
     height: auto;
@@ -661,6 +671,33 @@ button.menu2 {
 
 .map-marker-btn:hover {
     background-color: var(--color2);
+    color: var(--colorLink);
+}
+
+#active-map-view {
+    margin-right: 8px;
+}
+
+.map-view-btn {
+    background-color: var(--color1);
+    height: 24px;
+    width: 24px;
+    font-size: min(2vw, 32px);
+    color: var(--colorText);
+    border: 1px solid black;
+    border-radius: 3px;
+    padding: 3px;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    cursor: pointer;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+}
+
+.map-view-btn:hover {
+    background-color: lightgray;
     color: var(--colorLink);
 }
 

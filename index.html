@@ -296,6 +296,12 @@
   <div class='menu11'>
     <div id='map-marker-btn' class='map-marker-btn noscroll' title="Overlays" onclick="showOverlays()"><i class="fa-solid fa-map-marker-alt"></i></div>
   </div>
+  <div class='menu11-2'>
+      <img id='active-map-view' class='map-view-btn noscroll' src="resources/world.png" height="24" width="24" onclick="toggleMapOptions()"/>
+      <img class='map-view-btn select-map-btn noscroll' src="resources/world.png" height="24" width="24" onclick="setMap('world')" style="display:none"/>
+      <img class='map-view-btn select-map-btn noscroll' src="resources/underworld.png" height="24" width="24" onclick="setMap('underworld')" style="display:none"/>
+      <img class='map-view-btn select-map-btn noscroll' src="resources/other_realms.png" height="24" width="24" onclick="setMap('other_realms')" style="display:none"/>
+   </div>
   <div class='menu12'>
     <div id='mobile-zoomin-btn' class='mobile-zoomin-btn noscroll' title="Zoom In" onclick="handleMobileZoom(1)"><i class="fa-solid fa-search-plus"></i></div>
     <div id='mobile-zoomout-btn' class='mobile-zoomout-btn noscroll' title="Zoom Out" onclick="handleMobileZoom(-1)"><i class="fa-solid fa-search-minus"></i></div>

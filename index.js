@@ -124,6 +124,8 @@ let trainingMethodsContextMenuSkillOld = null;                                  
 let manualPrimary = {};
 let manualPrimarySkill;
 
+let currentMap = 'world';
+
 let infoPanelVis = {
     monsters: false,
     npcs: false,
@@ -1444,7 +1446,7 @@ let unChunkMid = 'idyl'; // Idyl
 let duplicateHistoryAllowedMids = [
     'shft' // Shifty
 ];
-let manualAreasOnly;
+let manualAreasOnly = 'lcmp';
 
 let contentCreators = {
     'inoox': 'ardy',
@@ -1572,6 +1574,7 @@ stickerChoicesOsrs.forEach((sticker) => {
     });
 });
 
+
 // Load map image
 mapImg.addEventListener("load", e => {
     imgW = mapImg.width;
@@ -1606,11 +1609,22 @@ let reOffset = function() {
 
 // Convert x and y values to chunkId
 let convertToChunkNum = function(x, y) {
-    return x * (skip + rowSize) - y + startingIndex;
+    let offset = currentMap === 'underworld' ? 100
+        : currentMap === 'other_realms' ? (256 * 3) + 35 //3 chunks right, 35 chunks up
+        : 0;
+    return x * (skip + rowSize) - y + startingIndex + offset;
 }
 
 // Convert chunkId to x and y values
-let convertToXY = function(chunkId) {
+let convertToXY = function(chunkId, mapOverride) {
+    // skip = 208
+    // startingIndex = 3905
+    // rowSize = 48
+
+    // skip + rowSize = 256
+    chunkId -= (mapOverride ?? currentMap) === 'underworld' ? 100
+        : (mapOverride ?? currentMap) === 'other_realms' ? (256 * 3) + 35 //3 chunks right, 35 chunks up
+        : 0;
     let x = Math.abs(Math.ceil((chunkId - startingIndex) / (skip + rowSize)));
     let y;
     if (chunkId <= startingIndex) {
@@ -2990,29 +3004,27 @@ let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick)
     let numSlots = 500;
     let elArr = [...el];
     let topNum;
+    let imgPrefix;
     let xCoord;
     let yCoord;
     let tempVar = false;
     chosenFromCinematic = el[rand];
     elArr = shuffle(elArr);
-    xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 14;
-    yCoord = 66 - (parseInt(elArr[elArr.length - 1]) % 256);
-    $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[elArr.length - 1]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+    ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[elArr.length - 1]));
+    $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[elArr.length - 1]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
     for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
         for (let j = 0; j < elArr.length; j++) {
             let num = elArr[j];
-            xCoord = Math.floor(parseInt(elArr[j]) / 256) - 14;
-            yCoord = 66 - (parseInt(elArr[j]) % 256);
-            $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${num}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+            ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[j]));
+            $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${num}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
             if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
                 topNum = (-15.999 * ((i * elArr.length) + j)) + 'vh';
             }
         };
     };
-    xCoord = Math.floor(parseInt(elArr[0]) / 256) - 14;
-    yCoord = 66 - (parseInt(elArr[0]) % 256);
+    ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[0]));
     let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
-    $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[0]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+    $('.roll-chunk-outer').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[0]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
     setTimeout(function() {
         $('.roll-chunk-outer').animate({
             top: topNum
@@ -3042,24 +3054,21 @@ let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick)
         chosenFromCinematic = el[rand2];
         elArr = shuffle(elArr);
         let topNum2;
-        xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 14;
-        yCoord = 66 - (parseInt(elArr[elArr.length - 1]) % 256);
-        $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[elArr.length - 1]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+        ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[elArr.length - 1]));
+        $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[elArr.length - 1]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
         for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
             for (let j = 0; j < elArr.length; j++) {
                 let num = elArr[j];
-                xCoord = Math.floor(parseInt(elArr[j]) / 256) - 14;
-                yCoord = 66 - (parseInt(elArr[j]) % 256);
-                $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${num}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+                ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[j]));
+                $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${num}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
                 if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
                     topNum2 = (-15.998 * ((i * elArr.length) + j)) + 'vh';
                 }
             };
         };
-        xCoord = Math.floor(parseInt(elArr[0]) / 256) - 14;
-        yCoord = 66 - (parseInt(elArr[0]) % 256);
+        ({ prefix: imgPrefix, x: xCoord, y: yCoord } = getCoordForImage(elArr[0]));
         let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
-        $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[0]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+        $('.roll-chunk-outer2').append(`<div class='noscroll roll-chunk-inner roll-chunk-${elArr[0]}'><span class='noscroll roll-chunk-num'><img class='noscroll' src='${'./resources/chunk_images/' + imgPrefix + 'row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
         setTimeout(function() {
             $('.roll-chunk-outer2').animate({
                 top: topNum2
@@ -3159,7 +3168,14 @@ let pickCanvas = function(both, override) {
     if (both && isPicking) {
         let numToRoll = mid === roll5Mid ? 5 : 2;
         for (let temp = 0; temp < numToRoll; temp++) {
-            el = (!!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['potential'][chunkId] === 'undefined' || tempChunks['potential'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+            el = (!!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => {
+                return !(
+                    tempChunks['potential'][chunkId] === 'undefined'
+                    || tempChunks['potential'][chunkId] === 'NaN'
+                    || chunkId === 'undefined'
+                    || chunkId === 'NaN'
+                )
+            })) || [];
             if (!el || el.length === 0) {
                 return;
             }
@@ -3240,7 +3256,14 @@ let pickCanvas = function(both, override) {
             $('.pick').text('Pick Chunk');
         }
     } else if (!isPicking) {
-        el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['selected'][chunkId] === 'undefined' || tempChunks['selected'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+        el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => {
+            return !(
+                tempChunks['selected'][chunkId] === 'undefined'
+                || tempChunks['selected'][chunkId] === 'NaN'
+                || chunkId === 'undefined'
+                || chunkId === 'NaN'
+            )
+        })) || [];
         if (!el || el.length === 0) {
             return;
         }
@@ -3257,7 +3280,14 @@ let pickCanvas = function(both, override) {
         }
         tempChunks['unlocked'][el[rand]] = el[rand];
     } else {
-        el = (!!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['potential'][chunkId] === 'undefined' || tempChunks['potential'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+        el = (!!tempChunks['potential'] && Object.keys(tempChunks['potential']).filter(chunkId => {
+            return !(
+                tempChunks['potential'][chunkId] === 'undefined'
+                || tempChunks['potential'][chunkId] === 'NaN'
+                || chunkId === 'undefined'
+                || chunkId === 'NaN'
+            )
+        })) || [];
         if (!el || el.length === 0) {
             return;
         }
@@ -3332,7 +3362,14 @@ let roll2Canvas = function(override) {
         pickCanvas(true, override);
         return;
     }
-    let el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['selected'][chunkId] === 'undefined' || tempChunks['selected'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+    let el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => {
+        return !(
+            tempChunks['selected'][chunkId] === 'undefined'
+            || tempChunks['selected'][chunkId] === 'NaN'
+            || chunkId === 'undefined'
+            || chunkId === 'NaN'
+        )
+    })) || [];
     if (!el || el.length === 0) {
         return;
     }
@@ -3347,10 +3384,24 @@ let roll2Canvas = function(override) {
     let numToRoll = mid === roll5Mid ? 5 : 2;
     let rands = [];
     let sNums = [];
-    let savedEl = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['selected'][chunkId] === 'undefined' || tempChunks['selected'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+    let savedEl = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => {
+        return !(
+            tempChunks['selected'][chunkId] === 'undefined'
+            || tempChunks['selected'][chunkId] === 'NaN'
+            || chunkId === 'undefined'
+            || chunkId === 'NaN'
+        )
+    })) || [];
     let savedTempSelectedChunks = JSON.parse(JSON.stringify(tempSelectedChunks));
     for (let i = 0; i < numToRoll; i++) {
-        el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['selected'][chunkId] === 'undefined' || tempChunks['selected'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+        el = (!!tempChunks['selected'] && Object.keys(tempChunks['selected']).filter(chunkId => {
+            return !(
+                tempChunks['selected'][chunkId] === 'undefined'
+                || tempChunks['selected'][chunkId] === 'NaN'
+                || chunkId === 'undefined'
+                || chunkId === 'NaN'
+            )
+        })) || [];
         if (!el || el.length === 0) {
             return;
         }
@@ -3389,7 +3440,14 @@ let unpickCanvas = function() {
         helpFunc();
         return;
     }
-    let el = (!!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => { let coords = convertToXY(chunkId); return !(tempChunks['unlocked'][chunkId] === 'undefined' || tempChunks['unlocked'][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) })) || [];
+    let el = (!!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).filter(chunkId => {
+        return !(
+            tempChunks['unlocked'][chunkId] === 'undefined'
+            || tempChunks['unlocked'][chunkId] === 'NaN'
+            || chunkId === 'undefined'
+            || chunkId === 'NaN'
+        )
+    })) || [];
     if (!el || el.length === 0) {
         return;
     }
@@ -3678,14 +3736,19 @@ let recentChunkCanvas = function(el) {
 
 // Centers on average position of all unlocked chunks
 let centerCanvas = function(extra) {
-    if (!tempChunks['unlocked'] || Object.keys(tempChunks['unlocked']).length < 1) {
-        scrollToPosCanvas(convertToXY(12850).x, convertToXY(12850).y, 0, 0, extra === 'quick');
+    let currentMapChunks = !tempChunks['unlocked'] ? [] : Object.keys(tempChunks['unlocked']).filter(chunk => {
+        return validCoordinates(convertToXY(chunk).x, convertToXY(chunk).y);
+    });
+
+    if (!tempChunks['unlocked'] || currentMapChunks.length < 1) {
+        let defaultChunk = currentMap === 'underworld' ? 12442 : currentMap === 'other_realms' ? 11605 : 12850;
+        scrollToPosCanvas(convertToXY(defaultChunk).x, convertToXY(defaultChunk).y, 0, 0, extra === 'quick');
         return;
     }
     let sumX = 0;
     let sumY = 0;
     let num = 0;
-    !!tempChunks['unlocked'] && Object.keys(tempChunks['unlocked']).forEach((chunkId) => {
+    !!tempChunks['unlocked'] && currentMapChunks.forEach((chunkId) => {
         sumX += convertToXY(chunkId).x;
         sumY += convertToXY(chunkId).y;
         num++;
@@ -9783,7 +9846,7 @@ let encodeObject = function(obj, forFirebase) {
 }
 
 // Decode object
-let decodeObject = function(obj) {
+let decodeObject = function(obj, shouldLog) {
     if (!obj) return obj;
     if (typeof obj === 'boolean') {
         return obj;
@@ -9796,7 +9859,7 @@ let decodeObject = function(obj) {
         outputObj = [];
         !!obj && obj.forEach((el) => {
             if (typeof el === 'object') {
-                outputObj.push(decodeObject(el));
+                outputObj.push(decodeObject(el, shouldLog));
             } else if (typeof el === 'string') {
                 outputObj.push(decodeQueryParam(el));
             } else {
@@ -9821,7 +9884,7 @@ let decodeObject = function(obj) {
             }
             newValue = obj[key];
             if (typeof newValue === 'object') {
-                outputObj[newKey] = decodeObject(newValue);
+                outputObj[newKey] = decodeObject(newValue, shouldLog);
             } else if (typeof newValue === 'string') {
                 if (newValue.includes('t_')) {
                     if (!tasksMapReverse.hasOwnProperty(newValue)) return;
@@ -12220,14 +12283,28 @@ let checkIfImageExists = function(url, callback) {
 // Preloads chunk images
 let preloadChunkImages = async function(elArr) {
     let imgs = [];
-    let xCoord;
-    let yCoord;
     !!elArr && elArr.forEach((chunkId) => {
-        xCoord = Math.floor(parseInt(chunkId) / 256) - 14;
-        yCoord = 66 - (parseInt(chunkId) % 256);
-        imgs.push('./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png');
+        let coords = getCoordForImage(chunkId);
+        imgs.push('./resources/chunk_images/' + coords.prefix + 'row-' + coords.y + '-column-' + coords.x + '.png');
     });
     await preloadImages(imgs);
+}
+
+let getCoordForImage = function(chunkId) {
+    let prefix = '';
+    let x = Math.floor(parseInt(chunkId) / 256) - 14;
+    let y = 66 - (parseInt(chunkId) % 256);
+
+    if (y <= 0 && y >= -34) {
+        prefix = 'or-';
+        y += 35;
+        x -= 3;
+    } else if (y <= -35) {
+        prefix = 'u-';
+        y += 100;
+    }
+
+    return { prefix, x, y }
 }
 
 // Preloads images
@@ -12473,10 +12550,23 @@ let loadData = async function(startup) {
     myRef.child('chunks').once('value', function(snap) {
         let snapDiff = preloadHelper(snap, 'chunks');
         if (snapDiff === false) return;
-        let chunks = decodeObject(snap.val());
+        let chunks = decodeObject(snap.val(), true);
         tempChunks = chunks || {};
         Object.keys(tempChunks).forEach((section) => {
-            Object.keys(tempChunks[section]).filter(chunkId => { let coords = convertToXY(chunkId); return tempChunks[section][chunkId] === 'undefined' || tempChunks[section][chunkId] === 'NaN' || chunkId === 'undefined' || chunkId === 'NaN' || coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0 }).forEach((chunkId) => {
+            Object.keys(tempChunks[section]).filter(chunkId => {
+                let coords = convertToXY(chunkId, 'world');
+                if (!validCoordinates(coords.x, coords.y)) {
+                    coords = convertToXY(chunkId, 'underworld');
+                }
+                if (!validCoordinates(coords.x, coords.y)) {
+                    coords = convertToXY(chunkId, 'other_realms');
+                }
+                return tempChunks[section][chunkId] === 'undefined'
+                    || tempChunks[section][chunkId] === 'NaN'
+                    || chunkId === 'undefined'
+                    || chunkId === 'NaN'
+                    || !validCoordinates(coords.x, coords.y);
+            }).forEach((chunkId) => {
                 delete tempChunks[section][chunkId];
             });
         });
@@ -12739,6 +12829,13 @@ let loadData = async function(startup) {
         recentlyTestMode = false;
         initialLoaded = true;
     });
+}
+
+let validCoordinates = function(x, y) {
+    return x < rowSize
+        && y < (fullSize / rowSize)
+        && x >= 0
+        && y >= 0;
 }
 
 // Sets browser cookie
@@ -13213,6 +13310,19 @@ let closePinBox = function() {
         $('#lock-unlock').prop('disabled', false).text('Unlock');
         lockBoxOpen = false;
     }, 500);
+}
+
+let setMap = function(mapName) {
+    currentMap = mapName;
+    fullSize = mapName === 'other_realms' ? 1680 : 1632;
+    mapImg.src = `osrs_${mapName}_map.png?v=6.9.11`;
+    $('#active-map-view').attr('src', `resources/${mapName}.png`);
+    toggleMapOptions();
+    drawCanvas();
+}
+
+let toggleMapOptions = function() {
+    $('.select-map-btn').toggle();
 }
 
 // Taken from https://rot47.net/base.html
