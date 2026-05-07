@@ -306,6 +306,25 @@ const modalContents = {
         </div>
         </div>
     `,
+    'rollQuestModal': `
+        <img class='background-img-23' draggable="false" src='./Background-chunk.PNG' />
+        <div class='roll-quest-spinner'><i class="noscroll fas fa-spinner fa-spin"></i></div>
+        <div class="modal-content noscroll">
+            <div id="roll-quest-title" class="roll-quest-title noscroll">Rolling your next quest...</div>
+            <div id="roll-quest-subtitle" class="roll-quest-subtitle noscroll"></div>
+            <div id="roll-quest-data" class="roll-quest-data noscroll">
+                <div class='roll-quest-window-outer noscroll'>
+                    <div class='roll-quest-window1 noscroll'></div>
+                    <div class='roll-quest-window2 noscroll'><span class='quest-window-child1 noscroll'></span><span class='quest-window-child2 noscroll'></span><span class='quest-window-child3 noscroll'></span></div>
+                    <div class='roll-quest-window3 noscroll'></div>
+                    <div class='roll-quest-outer noscroll'></div>
+                </div>
+            </div>
+            <div id="roll-quest-footer" class="roll-quest-footer noscroll">
+                <button id='submit-roll-quest-button' class='modal-button noscroll' onclick='takeMeToQuestCanvas()'>Take me there!</button>
+            </div>
+        </div>
+    `,
     'patchNotesModal': `
         <div id="patch-notes-title" class="patch-notes-title noscroll">Patch Notes</div>
         <div id="patch-notes-subtitle" class="patch-notes-subtitle noscroll">January 14, 2026 (6.9.12)</div>
@@ -668,7 +687,7 @@ window.modal = {
     generate(id, onMobile) {
         $(`#${id}`).remove();
         let el;
-        if (id === 'fancyRollModal') {
+        if (id === 'fancyRollModal' || id === 'rollQuestModal') {
             el = `<div id="${id}" class="modal${onMobile ? ' mobile' : ''}">${modalContents[id]}</div>`;
         } else {
             el = `<div id="${id}" class="modal${onMobile ? ' mobile' : ''}"><div class="modal-content noscroll">${modalContents[id]}</div></div>`;

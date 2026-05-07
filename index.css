@@ -23,6 +23,8 @@
     --colorQuestCompleteBorderText: rgb(0, 0, 0);
     --colorQuestIncompleteBackground: rgb(200, 200, 0);
     --colorQuestIncompleteBorderText: rgb(0, 0, 0);
+    --colorQuestRollableBackground: rgb(0, 165, 165);
+    --colorQuestRollableBorderText: rgb(0, 0, 0);
 }
 
 body::-webkit-scrollbar {
@@ -256,6 +258,494 @@ button {
     width: min(14vw, 150px);
     height: min(3.5vw, 30px);
 }
+
+/* QUEST PICKER */
+.pick-quest,
+.unlock-chunks,
+.lock-chunks {
+    background-color: rgb(115, 220, 115);
+    width: 100%;
+    height: 100%;
+    font-size: min(2vw, 20px);
+    color: white;
+    display: block;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin-bottom: 16px;
+}
+
+.pick-quest:hover,
+.unlock-chunks:hover,
+.lock-chunks:hover {
+    background-color: rgb(80, 195, 80);
+}
+
+.pick-quest:active,
+.unlock-chunks:active,
+.lock-chunks:active {
+    background-color: rgb(150, 180, 150);
+}
+
+.pick-quest-preloading {
+    background-color: rgb(225, 225, 225);
+    width: 100%;
+    height: 100%;
+    font-size: min(2vw, 20px);
+    color: white;
+    display: block;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    cursor: not-allowed;
+}
+
+.calc-rollable-quests-btn {
+    background-color: rgb(255, 50, 150);
+    margin-left: auto;
+    margin-right: auto;
+    width: 90%;
+    font-size: min(2vw, 20px);
+    color: white;
+    display: block;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.calc-rollable-quests-btn:hover {
+    background-color: rgb(225, 25, 125);
+}
+
+.calc-rollable-quests-btn:active {
+    background-color: rgb(200, 75, 175);
+}
+
+.calc-rollable-quests-btn.disabled {
+    cursor: default;
+}
+
+.view-quest-chunks-btn {
+    background-color: rgb(0, 165, 165);
+    margin-left: auto;
+    margin-right: auto;
+    width: 90%;
+    font-size: min(2vw, 20px);
+    color: white;
+    display: block;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+}
+
+.view-quest-chunks-btn:hover {
+    background-color: rgb(0, 190, 190);
+}
+
+.view-quest-chunks-btn:active {
+    background-color: rgb(130, 150, 150);
+}
+
+.check-quest-rollable-btn {
+    background-color: rgb(255, 50, 150);
+    margin-left: auto;
+    margin-right: auto;
+    width: 90%;
+    font-size: min(2vw, 20px);
+    color: white;
+    display: block;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+}
+
+.check-quest-rollable-btn:hover {
+    background-color: rgb(225, 25, 125);
+}
+
+.check-quest-rollable-btn:active {
+    background-color: rgb(200, 75, 175);
+}
+
+#rollQuestModal > .modal-content {
+    height: 70%;
+    margin-top: -5%;
+}
+
+.Rolled_Quests-body .row {
+    width: 90%;
+}
+
+.Rolled_Quests-body .row.row-header {
+    background-color: var(--color2);
+}
+
+.Rollable_Quests-body .row {
+    width: 90%;
+}
+
+.Rollable_Quests-body .row.row-header {
+    background-color: var(--color2);
+}
+
+.Unrollable_Quests-body .row {
+    width: 90%;
+}
+
+.Unrollable_Quests-body .row.row-header {
+    background-color: var(--color2);
+}
+
+.quest-text {
+    padding-left: 10px;
+    font-size: 20px;
+    min-width: 60%;
+    max-width: 60%;
+    padding-right: 30px;
+    position: relative;
+}
+
+.quest-table-header {
+    padding-left: 12px;
+    font-size: 18px;
+    font-weight: bold;
+    min-width: 60%;
+    max-width: 60%;
+    padding-right: 28px;
+    border-right: solid 1px var(--color8);
+}
+
+.roll-quest-title {
+    font-size: 36px;
+    /* padding-left: 10px; */
+    max-height: 8%;
+    min-height: 8%;
+    text-align: center;
+    font-weight: bold;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin-bottom: 8px;
+}
+
+.roll-quest-subtitle {
+    font-size: 28px;
+    padding-left: 10px;
+    max-height: 7%;
+    min-height: 7%;
+    text-align: center;
+    font-weight: bold;
+}
+
+.roll-quest-spinner {
+    font-size: 150px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    height: 100%;
+    margin-top: -21vh;
+}
+
+.roll-quest-data {
+
+    max-height: 72%;
+    min-height: 72%;
+    top: 10%;
+}
+
+.roll-quest-outer {
+    position: absolute;
+    top: -.25vh;
+    left: calc(50% - 8vh);
+    z-index: 1;
+}
+
+.roll-quest-outer1 {
+    position: absolute;
+    top: -.25vh;
+    left: calc(50% - 8vh);
+    z-index: 1;
+}
+
+.roll-quest-outer2 {
+    position: absolute;
+    top: -.25vh;
+    left: calc(50% - 8vh);
+    z-index: 1;
+}
+
+.roll-quest-outer3 {
+    position: absolute;
+    top: -.25vh;
+    left: calc(50% - 8vh);
+    z-index: 1;
+}
+
+.roll-quest-outer4 {
+    position: absolute;
+    top: -.25vh;
+    left: calc(50% - 8vh);
+    z-index: 1;
+}
+
+.roll-quest-inner {
+    width: 16vh;
+    height: 16vh;
+    margin: auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    color: white;
+    font-weight: bold;
+}
+
+.roll-quest-window-outer {
+    position: absolute;
+    left: calc(50% - 8vh);
+    border: solid 3px;
+    height: 48vh;
+    width: 16vh;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    overflow: hidden;
+}
+
+.roll-quest-window-outer1 {
+    position: absolute;
+    left: calc(70% - 8vh);
+    border: solid 3px;
+    height: 48vh;
+    width: 16vh;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    overflow: hidden;
+}
+
+.roll-quest-window-outer2 {
+    position: absolute;
+    left: calc(80% - 8vh);
+    border: solid 3px;
+    height: 48vh;
+    width: 16vh;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    overflow: hidden;
+}
+
+.roll-quest-window-outer3 {
+    position: absolute;
+    left: calc(80% - 8vh);
+    border: solid 3px;
+    height: 48vh;
+    width: 16vh;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    overflow: hidden;
+}
+
+.roll-quest-window-outer4 {
+    position: absolute;
+    left: calc(90% - 8vh);
+    border: solid 3px;
+    height: 48vh;
+    width: 16vh;
+    box-sizing: border-box;
+    -moz-box-sizing: border-box;
+    -webkit-box-sizing: border-box;
+    overflow: hidden;
+}
+
+.roll-quest-window1 {
+    width: 16vh;
+    height: 16vh;
+    margin-top: -.1vh;
+    margin-left: -.1vh;
+    z-index: 2;
+    position: absolute;
+    background: linear-gradient(180deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%);
+}
+
+.roll-quest-window2 {
+    border-top: solid 0.5vh;
+    border-bottom: solid 0.5vh;
+    width: 16vh;
+    height: 15.5vh;
+    margin-top: 15.9vh;
+    margin-left: -0.1vh;
+    z-index: 3;
+    position: absolute;
+}
+
+.roll-quest-window3 {
+    width: 16vh;
+    height: 16vh;
+    margin-top: 31.9vh;
+    margin-left: -.1vh;
+    z-index: 2;
+    position: absolute;
+    background: linear-gradient(0deg, rgba(0,0,0,1) 0%, rgba(0,0,0,0.25) 100%);
+}
+
+.quest-window-child1::before {
+    font-family: "Font Awesome 5 Free";
+    content: "\f054";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: -9vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.quest-window-child1::after {
+    font-family: "Font Awesome 5 Free";
+    content: "\f053";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: 15vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-invert-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.quest-window-child2::before {
+    font-family: "Font Awesome 5 Free";
+    content: "\f054";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: -14vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.quest-window-child2::after {
+    font-family: "Font Awesome 5 Free";
+    content: "\f053";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: 20vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-invert-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.quest-window-child3::before {
+    font-family: "Font Awesome 5 Free";
+    content: "\f054";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: -19vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.quest-window-child3::after {
+    font-family: "Font Awesome 5 Free";
+    content: "\f053";
+    color: var(--colorText);
+    position: fixed;
+    margin-left: 25vh;
+    margin-top: 1px;
+    -webkit-text-fill-color: var(--colorText);
+    -webkit-text-stroke-width: .045em;
+    -webkit-text-stroke-color: rgba(0, 0, 0, 1);
+    pointer-events: none;
+    font-size: 15vh;
+    animation: wave-invert-horizontal 6s cubic-bezier(0.455, 0.030, 0.515, 0.955) infinite both;
+}
+
+.roll-quest-inner img {
+    width: 16vh;
+    height: 16vh;
+    pointer-events: none;
+}
+
+.roll-quest-footer {
+    height: 13%;
+    text-align: center;
+}
+
+#submit-roll-quest-button {
+    background-color: rgb(75, 200, 75);
+    width: 200px;
+    height: 5vh;
+    font-size: 24px;
+    color: white;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin: 20px 10px;
+}
+
+#submit-roll-quest-button:disabled {
+    background-color: gray;
+    cursor: not-allowed;
+}
+
+#submit-roll-quest-button:not(:disabled):hover {
+    background-color: rgb(50, 175, 50);
+}
+
+.Quests-body .row.rollable {
+    background-color: var(--colorQuestRollableBackground);
+    color: var(--colorQuestRollableBorderText);
+    border: solid 1px var(--colorQuestRollableBorderText);
+}
+/* END QUEST PICKER */
 
 .pick {
     background-color: rgb(115, 220, 115);

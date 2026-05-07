@@ -124,6 +124,8 @@ let trainingMethodsContextMenuSkillOld = null;                                  
 let manualPrimary = {};
 let manualPrimarySkill;
 
+let rollableQuests = {};
+
 let infoPanelVis = {
     monsters: false,
     npcs: false,
@@ -1457,6 +1459,7 @@ let starRegions = {
 let pickedNum;
 let highestTab;
 let highestTab2;
+let highestTab3;
 let dropRatesGlobal = {};
 let dropTablesGlobal = {};
 let bestEquipmentAltsGlobal = {};
@@ -1808,6 +1811,7 @@ let drawCanvas = function(ctxIn = ctx) {
     }
     updateFutureMove();
     selectedNum = tempSelectedChunks.length;
+    let questHighlightNum = 0;
 
     ctxIn.clearRect(0, 0, cw, ch);
     ctxIn.drawImage(mapImg, dragTotalX, dragTotalY, totalZoom * imgW, totalZoom * imgH);
@@ -1909,7 +1913,31 @@ let drawCanvas = function(ctxIn = ctx) {
         for (let j = 0; j < (fullSize / rowSize); j++) {
             let chunkId = convertToChunkNum(i, j).toString();
             let isPainted = !!tempChunks['painted'] && tempChunks['painted'].hasOwnProperty(chunkId);
-            if (!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) {
+            if (!!tempChunks['questHighlight'] && tempChunks['questHighlight'][chunkId]) {
+                if (highVisibilityMode) {
+                    ctx.fillStyle = 'rgba(255, 255, 100, 0.25)';
+                } else if (hoveredChunk === chunkId) {
+                    ctx.fillStyle = 'rgba(255, 255, 100, 0.33)';
+                } else {
+                    ctx.fillStyle = 'rgba(255, 255, 100, 0.5)';
+                }
+                ctx.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
+                let heightOff;
+                if (questHighlightNum + 1 > 999) {
+                    ctx.font = (totalZoom * (imgW / rowSize) * (1 / 2)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    heightOff = 0.65;
+                } else if (questHighlightNum + 1 > 99) {
+                    ctx.font = (totalZoom * (imgW / rowSize) * (2 / 3)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    heightOff = 0.7;
+                } else {
+                    ctx.font = (totalZoom * (imgW / rowSize)) + 'px Calibri, Roboto Condensed, sans-serif';
+                    heightOff = 0.825;
+                }
+                ctx.fillStyle = 'black';
+                ctx.textAlign = 'center';
+                ctx.fillText(++questHighlightNum, dragTotalX + (totalZoom * ((i + 0.5) * imgW / rowSize)), dragTotalY + (totalZoom * ((j + heightOff) * imgH / (fullSize / rowSize))));
+            
+            } else if (!!tempChunks['unlocked'] && tempChunks['unlocked'][chunkId]) {
                 if (hoveredChunk === chunkId) {
                     ctxIn.fillStyle = 'rgba(200, 200, 200, 0.25)';
                     ctxIn.fillRect(dragTotalX + (totalZoom * (i * imgW / rowSize)), dragTotalY + (totalZoom * (j * imgH / (fullSize / rowSize))), totalZoom * (imgW / rowSize), totalZoom * (imgH / (fullSize / rowSize)));
@@ -2882,6 +2910,13 @@ let handleMouseUp = function(e) {
                 drawCanvas();
                 return;
             }
+            if (!!tempChunks['questHighlight']) {
+                delete tempChunks['questHighlight'];
+                $('.pick-quest').show();
+                $('.unlock-chunks').hide().off('click');
+                drawCanvas();
+                return;
+            }
             if (lockBoxOpen) {
                 closePinBox();
             }
@@ -2901,7 +2936,13 @@ let handleMouseUp = function(e) {
             e.stopPropagation();
             let chunkId = convertToChunkNum(Math.floor((currentX - dragTotalX) / (totalZoom * (imgW / rowSize))), Math.floor((currentY - dragTotalY) / (totalZoom * (imgH / (fullSize / rowSize)))));
             let coords = convertToXY(chunkId);
-            if (coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) {
+            if (!!tempChunks['questHighlight']) {
+                delete tempChunks['questHighlight'];
+                $('.pick-quest').show();
+                $('.unlock-chunks').hide().off('click');
+                drawCanvas();
+                return;
+            } else if (coords.x >= rowSize || coords.y >= (fullSize / rowSize) || coords.x < 0 || coords.y < 0) {
                 drawCanvas();
                 return;
             } else if (isHoveringBlacklist) {
@@ -3219,6 +3260,268 @@ let openRollChunkCanvas = async function(el, rand, sNum, rand2, sNum2, isUnpick)
     }
 
     setData();
+}
+
+let getRollQuestWindowOuterLeftPosition = function(index, total) {
+    var arr = total === 1 ? [50]
+        : total === 2 ? [30, 70]
+        : total === 3 ? [20, 50, 80]
+        : total === 4 ? [20, 40, 60, 80]
+        : total === 5 ? [10, 30, 50, 70, 90]
+        : null;
+    return `calc(${arr[index]}% - 8vh)`;
+}
+
+let getRollQuestModalWidth = function(wheelCount) {
+    return wheelCount === 1 ? '40%'
+        : wheelCount === 2 ? '40%'
+        : wheelCount === 3 ? '50%'
+        : wheelCount === 4 ? '50%'
+        : wheelCount === 5 ? '60%'
+        : '60%'
+}
+
+// Opens the roll quest modal
+let openRollQuestCanvas = async function(quest, unlockedChunks) {
+    modal.generate('rollQuestModal', onMobile);
+    isPreloading = true;
+    const wheelCount = Math.min(unlockedChunks.length, 5)
+    console.log(quest, unlockedChunks, wheelCount, getRollQuestModalWidth(wheelCount))
+    $('#rollQuestModal, .roll-quest-spinner').show();
+    $('#rollQuestModal .modal-content').hide();
+    $('.canvasDiv').css({'opacity': 1});
+    await preloadChunkImages(unlockedChunks);
+    $('#rollQuestModal .modal-content').css('width', getRollQuestModalWidth(wheelCount));
+    isPreloading = false;
+    $('.roll-quest-spinner').hide();
+    $('#rollQuestModal .modal-content').show();
+    rollChunkModalOpen = true;
+    $('.roll-quest-title').text('Rolling your next quest...');
+    $('.roll-quest-subtitle').text('');
+    $('.roll-quest-outer').empty().css('top', '0');
+    $('#submit-roll-quest-button').hide();
+    $('.roll-quest-window-outer1, .roll-quest-window-outer2, .roll-quest-window-outer3, .roll-quest-window-outer4').remove();
+    if (wheelCount > 1) {
+        for (let i = 1; i < wheelCount; i++) {
+            let tempWindowOuter = $('.roll-quest-window-outer').clone();
+            $(tempWindowOuter).addClass(`roll-quest-window-outer${i}`).removeClass('roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(i, wheelCount))
+                .find('.roll-quest-outer').addClass(`roll-quest-outer${i}`).removeClass('roll-quest-outer');
+            $('.roll-quest-data').append(tempWindowOuter);
+        }
+        $('.roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(0, wheelCount));
+        $('.quest-window-child1, .quest-window-child2, .quest-window-child3').hide();
+    }
+    else {
+        $('.roll-quest-window-outer').css('left', getRollQuestWindowOuterLeftPosition(0, 1));
+        $('.quest-window-child1, .quest-window-child2, .quest-window-child3').show();
+    }
+    let numSlots = 500;
+    let unlocked = Object.keys(tempChunks['unlocked'])
+
+    let elArr = [...unlockedChunks];
+    if (elArr.length < 30) {
+        let remainingQuestChunks = Object.keys(getAllQuestChunks()).filter(c => !unlocked.includes(c) && !unlockedChunks.includes(c));
+        if (remainingQuestChunks.length) {
+            elArr.push(...remainingQuestChunks.splice(0, Math.min(30 - unlockedChunks.length, remainingQuestChunks.length)))
+        }
+    }
+    console.log('elArr', elArr)
+    let topNum;
+    let xCoord;
+    let yCoord;
+    let tempVar = false;
+    chosenFromCinematic = unlockedChunks[0];
+
+    elArr = shuffle(elArr);
+    xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
+    yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
+    console.log('1', elArr[elArr.length - 1], xCoord, yCoord);
+    $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+    for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
+        for (let j = 0; j < elArr.length; j++) {
+            let num = elArr[j];
+            xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
+            yCoord = 65 - (parseInt(elArr[j]) % 256);
+            $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+            if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
+                topNum = (-15.999 * ((i * elArr.length) + j)) + 'vh';
+            }
+        };
+    };
+    xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
+    yCoord = 65 - (parseInt(elArr[0]) % 256);
+    console.log('2', elArr[0], xCoord, yCoord);
+    let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
+    $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+    setTimeout(function() {
+        $('.roll-quest-outer').animate({
+            top: topNum
+        }, {
+            duration: randomDuration,
+            easing: "easeOutCubic",
+            complete: function() {
+                !(wheelCount > 1) && $('.roll-quest-title').text(quest);
+                !(wheelCount > 1) && $('#submit-roll-quest-button').show();
+                if (wheelCount > 1 && tempVar) {
+                    $('.roll-quest-title').text(quest);
+                    $('#submit-roll-quest-button').show();
+                } else if (wheelCount > 1) {
+                    tempVar = true;
+                }
+            }
+        });
+    }, 1000);
+
+    for (let k = 1; k < wheelCount; k++) {
+        chosenFromCinematic = unlockedChunks[k];
+        elArr = shuffle(elArr);
+        let topNum2;
+        xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
+        yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
+        console.log('3', elArr[elArr.length - 1], xCoord, yCoord);
+        $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+        for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
+            for (let j = 0; j < elArr.length; j++) {
+                let num = elArr[j];
+                xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
+                yCoord = 65 - (parseInt(elArr[j]) % 256);
+                console.log('3.5', elArr[j], xCoord, yCoord);
+                $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+                if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
+                    topNum2 = (-15.998 * ((i * elArr.length) + j)) + 'vh';
+                }
+            };
+        };
+        xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
+        yCoord = 65 - (parseInt(elArr[0]) % 256);     
+        console.log('4', elArr[0], xCoord, yCoord);
+        let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
+        $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
+        setTimeout(function() {
+            $(`.roll-quest-outer${k}`).animate({
+                top: topNum2
+            }, {
+                duration: randomDuration,
+                easing: "easeOutCubic",
+                complete: function() {
+                    if (tempVar) {
+                        $('.roll-quest-title').text(quest);
+                        $('#submit-roll-quest-button').show();
+                    } else {
+                        tempVar = true;
+                    }
+                }
+            });
+        }, 1000);
+    }
+
+    setData();
+}
+
+// Delayed pick quest after cinematic
+let takeMeToQuestCanvas = function() {
+    rollChunkModalOpen = false;
+    scrollToChunkCanvas(chosenFromCinematic);
+    chosenFromCinematic = null;
+    $('.recent').removeClass('recent');
+    !isPicking && calcCurrentChallengesCanvas(true, true, true);
+    $('.roll-quest-title').text('Rolling your next quest...');
+    $('.roll-quest-subtitle').text('');
+    $('.roll-quest-outer').empty().css('top', '0');
+    $('.roll-quest-outer2').empty().css('top', '0');
+    $('.roll-quest-window-outer2').remove();
+    $('.roll-quest-window-outer').css('left', '');
+    $('#submit-roll-quest-button').hide();
+    $('#rollQuestModal').remove();
+}
+
+// Pick Quest button: picks a random quest from rollable
+let pickQuestCanvas = function(questOverride = null) {
+    if (!testMode && (locked || importMenuOpen || highscoreMenuOpen || helpMenuOpen || patchNotesOpen || manualModalOpen || detailsModalOpen || notesModalOpen || rulesModalOpen || settingsModalOpen || userTasksModalOpen || searchModalOpen || searchDetailsModalOpen || highestModalOpen || highest2ModalOpen || methodsModalOpen || completeModalOpen || addEquipmentModalOpen || stickerModalOpen || paintModalOpen || backlogSourcesModalOpen || chunkHistoryModalOpen || challengeAltsModalOpen || manualOuterModalOpen || monsterModalOpen || slayerLockedModalOpen || constructionLockedModalOpen || rollChunkModalOpen || questStepsModalOpen || friendsListModalOpen || friendsAddModalOpen || passiveSkillModalOpen || mapIntroOpen || xpRewardOpen || manualAreasModalOpen || chunkSectionsModalOpen || chunkSectionPickerModalOpen || slayerMasterInfoModalOpen || doableClueStepsModalOpen || clueChunksModalOpen || notesOpen || newTasksOpen || clipboardModalOpen || overlaysModalOpen || userTasksListModalOpen || userTaskDeleteConfirmationModalOpen || exitSandboxWarningModalOpen || mobileMenuOpen || mobileTasksOpen || mobileChunkMenuOpen || customizeTopbarModalOpen || questChunksModalOpen || (unlockedChunks !== 0 && selectedChunks === 0 && !settings['randomStartAlways']))) {
+        return;
+    }
+    if (checkFalseRules() && chunkTasksOn) {
+        helpFunc();
+        return;
+    }
+    // if (isPicking) {
+    //     pickCanvas(true);
+    //     return;
+    // }
+
+    let rolledQuest = questOverride;
+    if (!rolledQuest) {
+        let quests = Object.keys(rollableQuests)
+        if (!quests.length) {
+            return;
+        }
+        let rand = Math.floor(Math.random() * quests.length);
+        rolledQuest = questOverride ?? quests[rand];
+    }
+    if (rollableQuests[rolledQuest]) {
+        delete rollableQuests[rolledQuest];
+    }
+    let newChunks = getQuestChunks(rolledQuest, true, !!questOverride);
+    Object.keys(newChunks).forEach(newChunk => {
+        if (tempChunks['unlocked'][newChunk]) {
+            delete newChunks[newChunk];
+        }
+    });
+
+    isPicking = true;
+    for (let newChunk of Object.keys(newChunks)) {
+        if (tempChunks['selected'] && tempChunks['selected'][newChunk]) {
+            delete tempChunks['selected'][newChunk];
+        }
+        if (!tempChunks['potential']) {
+            tempChunks['potential'] = {};
+        }
+        tempChunks['potential'][newChunk] = newChunk;
+        recentChunks[newChunk] = newChunk;
+    }
+    if (settings['cinematicRoll'] && !onMobile && !questOverride) {
+        openRollQuestCanvas(rolledQuest, Object.keys(newChunks))
+    }
+    setData();
+    drawCanvas();
+
+    let didRandomStart = false;
+    for (let newChunk of Object.keys(newChunks)) {
+        delete tempChunks['potential'][newChunk];
+        if (!tempChunks['unlocked']) {
+            tempChunks['unlocked'] = {};
+        }
+        tempChunks['unlocked'][newChunk] = newChunk;
+        recentChunks[newChunk] = newChunk;
+        scrollToChunkCanvas(newChunk);
+        setRecentRoll(newChunk);
+        chunkJustRolled = true;
+    }
+    $('#chunkInfo2').text('Selected chunks: ' + ((!!tempChunks['selected'] ? Object.keys(tempChunks['selected']).length : 0) + (!!tempChunks['potential'] ? Object.keys(tempChunks['potential']).length : 0)));
+    $('#chunkInfo1').text('Unlocked chunks: ' + (!!tempChunks['unlocked'] ? Object.keys(tempChunks['unlocked']).length : 0));
+    isPicking = false;
+    completeChallenges();
+    setCurrentChallenges(['No tasks currently backlogged.'], ['No tasks currently completed.'], true);
+    setCalculating('.panel-completed');
+    !activeSubTabs['skill'] && expandActive('skill');
+    !activeSubTabs['bis'] && expandActive('bis');
+    !activeSubTabs['quest'] && expandActive('quest');
+    !activeSubTabs['diary'] && expandActive('diary');
+    !activeSubTabs['extra'] && expandActive('extra');
+    calcCurrentChallengesCanvas(true, true, true);
+    setData();
+
+    // if (!questOverride) {
+    //     rollableQuests = {};
+    //     queuedRollableQuests = [];
+    //     Object.entries(rollableQuestWorkers).forEach(([quest, worker]) => {
+    //         worker.terminate();
+    //         delete rollableQuestWorkers[quest];
+    //     });
+    //     setTimeout(() => {
+    //         calculateRollableQuests(rolledQuest);
+    //     }, settings['cinematicRoll'] && !onMobile && !questOverride ? 5000 : 0)
+    // }
 }
 
 // Delayed pick chunk after cinematic
@@ -3986,6 +4289,8 @@ $(document).ready(function() {
 // Recieve message from worker
 let myWorker = new Worker("./worker.js?v=6.9.47");
 let myWorker2 = new Worker("./worker.js?v=6.9.47");
+let rollableQuestWorkers = {};
+let queuedRollableQuests = [];
 let workerOnMessage = function(e) {
     if (e.data.type === 'reload') {
         window.location.reload();
@@ -4060,6 +4365,45 @@ let workerOnMessage = function(e) {
             }
             workersOut['future'] = false;
             workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
+        } else if (e.data.type.startsWith('rollable quest (log only): ')) {
+            const quest = e.data.type.replace('rollable quest (log only): ', '');
+            console.log(quest, e.data);
+
+            if (rollableQuestWorkers[quest]) {
+                rollableQuestWorkers[quest].terminate();
+                delete rollableQuestWorkers[quest];
+            }
+        } else if (e.data.type.startsWith('rollable quest: ')) {
+            const quest = e.data.type.replace('rollable quest: ', '');
+            if (questProgress[quest] === 'Complete the quest') {
+                console.log(queuedRollableQuests.length, 'completed quest:', quest);
+                if (rollableQuests[quest]) {
+                    delete rollableQuest[quest];
+                }
+            } else if (e.data.questProgress[quest] && e.data.questProgress[quest] === 'Complete the quest' && !rollableQuests[quest]) {
+                console.log(queuedRollableQuests.length, 'rollable quest:', quest);
+                rollableQuests[quest] = true;
+            }
+            else {
+                console.log(queuedRollableQuests.length, 'unrollable quest:', quest, e.data.questProgress[quest]);
+            }
+            
+            if (rollableQuestWorkers[quest]) {
+                rollableQuestWorkers[quest].terminate();
+                delete rollableQuestWorkers[quest];
+            }
+            if (queuedRollableQuests.length) {
+                const [queuedQuest, queuedData] = queuedRollableQuests.pop();
+                const worker = new Worker("./worker.js?v=6.3.3");
+                worker.onmessage = workerOnMessage
+                worker.postMessage(queuedData);
+                rollableQuestWorkers[queuedQuest] = worker;
+            } else if (!Object.keys(rollableQuestWorkers).length){
+                $('#calcRollableQuests').css({ 'opacity': 100, 'cursor': 'pointer' }).prop('disabled', false).removeClass('disabled');
+                if (!testMode && !viewOnly && !locked) {
+                    localStorage.setItem(`rollableQuests-${mid}`, JSON.stringify(rollableQuests));
+                }
+            }
         } else if (e.data.type === 'current') {
             workersOut['current'] = false;
             workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
@@ -4185,6 +4529,28 @@ let workerOnMessage = function(e) {
         }
     }
 }
+
+let getQuestPrerequisites = function(quest) {
+    var prereqs = []
+    for (let questChallenge of Object.values(chunkInfo['challenges']['Quest'])) {
+        if (questChallenge.BaseQuest !== quest || !questChallenge.Tasks) {
+            continue;
+        }
+
+        for (let [task, taskType] of Object.entries(questChallenge.Tasks)) {
+            if (taskType !== "Quest" || task.startsWith(`~|${quest}|~`) || task.endsWith(`[+]`)) {
+                continue;
+            }
+
+            let prereqQuest = chunkInfo['challenges']['Quest'][task].BaseQuest;
+            if (!prereqs.includes(prereqQuest)) {
+                prereqs.push(prereqQuest)
+            }
+        }
+    }
+    return prereqs;
+}
+
 
 // Logs error to firebase
 let logError = function(err) {
@@ -5583,6 +5949,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(0, 0, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(200, 200, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(0, 0, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(0, 165, 165)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 0, 0)");
         $(".btnDiv").removeClass('dark');
         colorBox = "rgba(150, 150, 150, 0.6)";
         colorBoxLight = "rgba(150, 150, 150, 0.4)";
@@ -5609,6 +5977,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(46, 50, 59)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(46, 50, 59)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5635,6 +6005,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5661,6 +6033,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5687,6 +6061,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5713,6 +6089,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(40, 40, 40)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(40, 40, 40)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5739,6 +6117,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(53, 79, 92)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(200, 200, 0)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(53, 79, 92)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBackground", "rgb(0, 165, 165)");
+        $("body").get(0).style.setProperty("--colorQuestRollableBorderText", "rgb(53, 79, 92)");
         $(".btnDiv").removeClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5765,6 +6145,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(95, 55, 10)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(95, 55, 10)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -5791,6 +6173,8 @@ let toggleTheme = function(value) {
         $("body").get(0).style.setProperty("--colorQuestCompleteBorderText", "rgb(7, 173, 7)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(18, 59, 94)");
         $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(200, 200, 0)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBackground", "rgb(18, 59, 94)");
+        $("body").get(0).style.setProperty("--colorQuestIncompleteBorderText", "rgb(0, 165, 165)");
         $(".btnDiv").addClass('dark');
         colorBox = "rgba(50, 50, 50, 0.6)";
         colorBoxLight = "rgba(50, 50, 50, 0.4)";
@@ -7295,6 +7679,166 @@ let calcFutureChallenges2 = function(valids, baseChunkDataLocal, localHighestOve
     return [challengeStr, challengeStrFormatted];
 }
 
+let getQuestChunks = function(quest, removeUnlockedChunks = false, includePrerequisites = false) {
+    quest = quest.replace('#', '/');
+    const chunksString = chunkInfo['quests'][quest];
+    const questChunks = chunksString.split(', ');
+    let chunks = {};
+    questChunks.forEach(c => {
+        const chunkInt = parseInt(c) || parseInt(c.substring(0, c.length - 2));
+        if (chunkInt) {
+            if (!removeUnlockedChunks || !tempChunks['unlocked'] || !tempChunks['unlocked'][chunkInt])
+                !chunks[chunkInt] && (chunks[chunkInt] = true);
+        }
+        else {
+            console.log(quest, chunkInt, c);
+            Object.entries(chunkInfo['chunks']).forEach(([dungeonId, info]) => {
+                // let dungeonEntranceCount = 0;
+                info.Name === c && !!info['Connect'] && Object.keys(info['Connect']).forEach(chunkId => {
+                    const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(chunkId)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(chunkId)]['Nickname'];
+                    if (aboveground && (!removeUnlockedChunks || !tempChunks['unlocked'] || !tempChunks['unlocked'][chunkInt]) && checkIfValidAbovegroundConnection(info.Name, chunkId) && !chunks[chunkId]) {
+                        chunks[chunkId] = true;
+                    }
+                    // dungeonEntranceCount++;
+                });
+                // if (dungeonEntranceCount > 1) {
+                //     console.log('Multiple dungeon entrances found', quest, dungeonId, info);
+                // }
+            })
+        } 
+    });
+
+    getAdditionalQuestChunks(quest).forEach(chunk => {
+        chunks[chunk] = true;
+    });
+
+    if (includePrerequisites) {
+        const prereqs = getQuestPrerequisites(quest);
+        for (let prereq of prereqs) {
+            const prereqChunks = getQuestChunks(prereq, removeUnlockedChunks, true);
+            Object.entries(prereqChunks).forEach(([key, value]) => {
+                !chunks[key] && (chunks[key] = value)
+            });
+        }
+    }
+    if (quest === 'The Corsair Curse') {
+        console.warn('quest Chunks', quest, chunks, chunksString)
+    }
+    return chunks;
+}
+
+let checkRollableQuest = function(quest) {
+    calcRollableQuest(decodeObject(quest), null, true);
+}
+
+let calcRollableQuest = function(quest, rolledQuest, logOnly) {
+    quest = quest.replace('#', '/');
+    if (!getQuestPrerequisites(quest).every(q => q === rolledQuest || questProgress[q] === 'Complete the quest')) {
+        return;
+    }
+    let chunks = getQuestChunks(quest);
+    let i = 0;
+    while (i < Object.keys(chunks).length) {
+        !!chunkInfo['chunks'][Object.keys(chunks)[i]] && !!chunkInfo['chunks'][Object.keys(chunks)[i]]['Connect'] && Object.keys(chunkInfo['chunks'][Object.keys(chunks)[i]]['Connect']).forEach((id) => {
+            if (!!chunkInfo['chunks'][parseInt(id)]['Name'] && possibleAreas[chunkInfo['chunks'][parseInt(id)]['Name']]) {
+                chunks[chunkInfo['chunks'][parseInt(id)]['Name']] = true;
+            }
+        });
+        i++;
+    }
+    let manualSectionsModified = {};
+    !!manualSections && Object.keys(manualSections).forEach((chunk) => {
+        if (!!tempChunks['unlocked'] && tempChunks['unlocked'].hasOwnProperty(chunk)) {
+            manualSectionsModified[chunk] = manualSections[chunk];
+        }
+    });
+    tempUnlockedSections = JSON.parse(JSON.stringify(manualSectionsModified));
+    tempUnlockedSections = combineJSONs(tempUnlockedSections, findConnectedSections((Object.keys(chunks).length > 0 ? chunks : {...tempChunks['unlocked'], ...manualAreas}) || {}, tempUnlockedSections));
+    let tempSections = {};
+    if (!tempUnlockedSections.hasOwnProperty(infoLockedId) && chunkInfo['sections'].hasOwnProperty(infoLockedId) && Object.keys(chunkInfo['sections'][infoLockedId]).filter((section) => section !== "0").length > 0) {
+        Object.keys(chunkInfo['sections'][infoLockedId]).forEach((sec) => {
+            if (!tempSections[infoLockedId]) {
+                tempSections[infoLockedId] = {};
+            }
+            tempSections[infoLockedId][sec] = true;
+        });
+    }
+    tempSections = combineJSONs(tempSections, manualSections);
+
+
+    const allChunks = {
+        ...chunks,
+        ...tempChunks['unlocked']
+    }
+    if (quest === 'The Corsair Curse') {
+        console.warn('chunks', allChunks)
+    }
+    const data = {
+        type: `rollable quest${logOnly ? " (log only)" : ""}: ${quest}`,
+        chunks: allChunks,
+        rules,
+        chunkInfo,
+        skillNames,
+        processingSkill,
+        maybePrimary,
+        combatSkills,
+        monstersPlus,
+        objectsPlus,
+        chunksPlus,
+        itemsPlus,
+        mixPlus,
+        npcsPlus,
+        tasksPlus,
+        tools,
+        elementalRunes,
+        manualTasks,
+        completedChallenges,
+        backlog,
+        rareDropNum: "1/" + rules['Rare Drop Amount'],
+        universalPrimary,
+        elementalStaves,
+        rangedItems,
+        boneItems,
+        highestCurrent,
+        dropTables,
+        possibleAreas,
+        randomLoot,
+        magicTools,
+        bossLogs,
+        bossMonsters,
+        minigameShops,
+        manualEquipment,
+        checkedChallenges,
+        backloggedSources,
+        altChallenges,
+        manualMonsters,
+        slayerLocked,
+        passiveSkill,
+        f2pSkills,
+        assignedXpRewards,
+        isDiary2Tier: mid === diary2Tier,
+        manualAreas,
+        secondaryPrimaryNum: "1/" + rules['Secondary Primary Amount'],
+        constructionLocked,
+        isOnlyManualAreas: mid === manualAreasOnly,
+        manualSections: tempSections,
+        optOutSections: settings['optOutSections'],
+        optOutSectionsWater: settings['optOutSectionsWater'],
+        maxSkill,
+        userTasks,
+        manualPrimary,
+        updateLevel
+    };
+    if (Object.keys(rollableQuestWorkers).length >= 5) {
+        queuedRollableQuests.push([quest, data]);
+    } else {
+        const rollableQuestWorker = new Worker("./worker.js?v=6.3.3");
+        rollableQuestWorker.onmessage = workerOnMessage
+        rollableQuestWorker.postMessage(data);
+        rollableQuestWorkers[quest] = rollableQuestWorker;
+    }
+}
+
 // Opens the expanded future challenges window
 let expandFutureChallenges = function(event) {
     event.stopPropagation();
@@ -8168,6 +8712,12 @@ let openQuestSteps = function(skill, challenge) {
                     $('.quest-steps-data').append(`<div class='noscroll step${line === challenge ? ' highlighted' : ''}'><span class='noscroll step-step'>${line.split('|~')[1]}</span><span class='noscroll step-description'>${chunkInfo['challenges'][skill][line]['Description']}</span><span class="quest-steps-info" onclick="showDetails('${encodeRFC5987ValueChars(line)}', '${skill}', '')"><i class="info-icon fa-solid fa-info-circle"></i></span></div>`);
                 });
             }
+        }
+
+        if (skill === 'Quest') {
+            $('.quest-steps-data').append('</br></br>');
+            $('.quest-steps-data').append(`<button class="view-quest-chunks-btn" onclick='viewQuestChunks("${encodeObject(quest)}")'>View Chunks</button>`);
+            $('.quest-steps-data').append(`<button class="check-quest-rollable-btn" onclick='checkRollableQuest("${encodeObject(quest)}")'>Check if Rollable</button>`);
         }
 
         if (quest === 'Combat Achievements') {
@@ -9429,16 +9979,24 @@ let openHighest2 = function(notScrollTop) {
                 $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fa-solid fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`);
                 let tooltipBase = `<span class="quest-question">What do the colors indicate? <i class="fa-solid fa-question-circle question-help"></i></span>`;
                 $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class="quest-question-outer">${tooltip.generate('questsColorTooltip', tooltipBase, 'questsColorTooltip', onMobile ? 'bottom' : 'right')}</div>`);
-                Object.keys(chunkInfo['quests']).filter(quest => { return quest === 'break' || quest === 'break2' || questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) }).forEach((quest) => {
+                Object.keys(chunkInfo['quests']).filter(quest => { return quest === 'break' || quest === 'break2' || questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) || (questFilterType ==='rollable' && rollableQuests.hasOwnProperty(quest)) }).forEach((quest) => {
                     if (quest === 'break' || quest === 'break2') {
                         $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<hr class='noscroll' />`);
                     } else {
-                        $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll row${questProgress.hasOwnProperty(quest) ? (questProgress[quest] === 'Complete the quest' ? ' complete' : ' incomplete') : ''}'><span class='noscroll quest-text internal-link' onclick="openQuestSteps('Quest', '~|${encodeRFC5987ValueChars(quest)}|~')">${quest.replaceAll(/~/g, '').replaceAll(/\|/g, '')}</span> ${!onMobile ? `<span class="quest-info-button" onclick="getQuestInfo('` + encodeRFC5987ValueChars(quest) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span>` : ''}${(testMode || !(viewOnly || inEntry || locked)) && (chunkInfo['challenges'].hasOwnProperty('Quest') && chunkInfo['challenges']['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) && chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`].hasOwnProperty('XpReward') && Object.keys(chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`]['XpReward']).filter(skill => { return !skillNames.includes(skill) }).length > 0 && questProgress.hasOwnProperty(quest) && questProgress[quest] === 'Complete the quest') ? `<span class='noscroll xp-button${(!assignedXpRewards.hasOwnProperty('Quest') || !assignedXpRewards['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) || Object.keys(assignedXpRewards['Quest'][`~|${quest}|~ Complete the quest`]).includes('None')) ? ' unset' : ''}' onclick="openXpRewardModalWithFormat('Quest', '~|${encodeRFC5987ValueChars(quest)}|~ Complete the quest')">xp</span>` : ''}</div>`);
+                        $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`
+                            <div class='noscroll row${rollableQuests.hasOwnProperty(quest) ? ' rollable' : questProgress.hasOwnProperty(quest) ? (questProgress[quest] === 'Complete the quest' ? ' complete' : ' incomplete') : ''}'>
+                                <span class='noscroll quest-text internal-link' onclick="openQuestSteps('Quest', '~|${encodeRFC5987ValueChars(quest)}|~')">
+                                    ${quest.replaceAll(/~/g, '').replaceAll(/\|/g, '')}
+                                </span>
+                                ${!onMobile ? `<span class="quest-info-button" onclick="getQuestInfo('` + encodeRFC5987ValueChars(quest) + `')"><i class="quest-icon fa-solid fa-crosshairs"></i></span>` : ''}
+                                ${(testMode || !(viewOnly || inEntry || locked)) && (chunkInfo['challenges'].hasOwnProperty('Quest') && chunkInfo['challenges']['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) && chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`].hasOwnProperty('XpReward') && Object.keys(chunkInfo['challenges']['Quest'][`~|${quest}|~ Complete the quest`]['XpReward']).filter(skill => { return !skillNames.includes(skill) }).length > 0 && questProgress.hasOwnProperty(quest) && questProgress[quest] === 'Complete the quest') ? `<span class='noscroll xp-button${(!assignedXpRewards.hasOwnProperty('Quest') || !assignedXpRewards['Quest'].hasOwnProperty(`~|${quest}|~ Complete the quest`) || Object.keys(assignedXpRewards['Quest'][`~|${quest}|~ Complete the quest`]).includes('None')) ? ' unset' : ''}' onclick="openXpRewardModalWithFormat('Quest', '~|${encodeRFC5987ValueChars(quest)}|~ Complete the quest')">xp</span>` : ''}</div>`);
                     }
                 });
-                if (Object.keys(chunkInfo['quests']).filter(quest => { return questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) }).length === 0) {
+                if (Object.keys(chunkInfo['quests']).filter(quest => { return questFilterType === 'all' || (questFilterType === 'complete' && questProgress.hasOwnProperty(quest) && (questProgress[quest] === 'Complete the quest')) || (questFilterType === 'incomplete' && questProgress.hasOwnProperty(quest) && Array.isArray(questProgress[quest])) || (questFilterType === 'unstarted' && !questProgress.hasOwnProperty(quest)) || (questFilterType === 'rollable' && rollableQuests.hasOwnProperty(quest)) }).length === 0) {
                     $(`.${combatStyle.replaceAll(' ', '_')}-body`).empty().append(`<div class='highest-subtitle noscroll'>${combatStyle}</div><div class='noscroll qps'>Quest Points: ${questPointTotal}<i class="noscroll fa-solid fa-filter" title="Filter" onclick="openQuestFilterContextMenu()"></i></div>`).append(`<div class="noscroll results"><span class="noscroll holder"><span class="noscroll topline">No quests ${questFilterType}</span></span></div>`);
                 }
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<button id="calcRollableQuests" class="calc-rollable-quests-btn" onclick='calculateRollableQuests()'>Calculate Rollable Quests</button>`);
+                $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<button class="view-quest-chunks-btn" onclick='viewAllQuestChunks()'>View All Quest Chunks</button>`);
             } else if (combatStyle === 'Diaries') {
                 rules['Combat Diary Tasks'] && $(`.${combatStyle.replaceAll(' ', '_')}-body`).append(`<div class='noscroll cps'>Combat Achievement Points: ${combatPointTotal}</div>`);
                 let tooltipBase = `<span class="diary-question">What do the colors indicate? <i class="fa-solid fa-question-circle question-help"></i></span>`;
@@ -9510,6 +10068,260 @@ let openHighest2 = function(notScrollTop) {
         modalOutsideTime = Date.now();
         !notScrollTop && (document.getElementById('highest2-data').scrollTop = 0);
     }
+}
+
+let calculateRollableQuests = function(rolledQuest = null) {
+    $('#calcRollableQuests').css({ 'opacity': 0, 'cursor': 'default' }).prop('disabled', true).addClass('disabled');
+    rollableQuests = {};
+    queuedRollableQuests = [];
+    Object.entries(rollableQuestWorkers).forEach(([quest, worker]) => {
+        worker.terminate();
+        delete rollableQuestWorkers[quest];
+    });
+    Object.keys(chunkInfo['quests']).forEach(quest => {
+        if (quest !== 'break' && quest !== 'break2' && quest != rolledQuest && questProgress[quest] !== "Complete the quest") {
+            calcRollableQuest(quest, rolledQuest);
+        }
+    });
+}
+
+let getAllQuestChunks = function() {
+    let allChunks = {}
+    Object.keys(chunkInfo['quests']).forEach(quest => {
+        const chunksString = chunkInfo['quests'][quest];
+        const chunks = chunksString.split(', ');
+        chunks.forEach(chunk => {
+            if (parseInt(chunk)) {
+                if (!allChunks[chunk]) {
+                    allChunks[chunk] = chunk;
+                }
+            } else {
+                Object.entries(chunkInfo['chunks']).forEach(([_, info]) => {
+                    info.Name === chunk && !!info['Connect'] && Object.keys(info['Connect']).forEach(entranceChunk => {
+                        const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)]['Nickname'];
+                        if (aboveground && checkIfValidAbovegroundConnection(info.Name, entranceChunk) && !allChunks[entranceChunk]) {
+                            allChunks[entranceChunk] = entranceChunk;
+                        }
+                    });
+                });
+            }
+        });
+
+        getAdditionalQuestChunks(quest).forEach(chunk => {
+            if (!allChunks[chunk]) {
+                allChunks[chunk] = chunk;
+            }
+        });
+    });
+    return allChunks;
+}
+
+let viewAllQuestChunks = function() {
+    tempChunks['questHighlight'] = getAllQuestChunks();
+    closeQuestSteps();
+    closeHighest2();
+}
+
+let viewQuestChunks = function(encodedQuest) {
+    const quest = decodeObject(encodedQuest).replace('#', '/');
+    tempChunks['questHighlight'] = {};
+    const chunksString = chunkInfo['quests'][quest];
+    const chunks = chunksString.split(', ');
+    chunks.forEach(chunk => {
+        if (parseInt(chunk)) {
+            if (!tempChunks['questHighlight'][chunk]) {
+                tempChunks['questHighlight'][chunk] = chunk;
+            }
+        } else {
+            Object.entries(chunkInfo['chunks']).forEach(([_, info]) => {
+                info.Name === chunk && !!info['Connect'] && Object.keys(info['Connect']).forEach(entranceChunk => {
+                    const aboveground = !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)] && !!chunkInfo['chunks'][encodeRFC5987ValueChars(entranceChunk)]['Nickname'];
+                    if (aboveground && checkIfValidAbovegroundConnection(info.Name, entranceChunk) && !tempChunks['questHighlight'][entranceChunk]) {
+                        tempChunks['questHighlight'][entranceChunk] = entranceChunk;
+                    }
+                });
+            });
+        }
+    });
+
+    getAdditionalQuestChunks(quest).forEach(chunk => {
+        tempChunks['questHighlight'][chunk] = chunk;
+    });
+    closeQuestSteps();
+    closeHighest2();
+
+    $('.pick-quest').hide();
+    // $('.unlock-chunks').show().click(() => {
+    //     $('.pick-quest').show();
+    //     $('.unlock-chunks').hide().off('click');
+    //     if (!!tempChunks['questHighlight']) {
+    //         delete tempChunks['questHighlight'];
+    //     }
+    //     pickQuestCanvas(quest);
+    // });
+}
+
+let lockAllChunks = function() {
+    tempChunks['unlocked'] = {};
+    setData();
+    drawCanvas();
+}
+
+let getAdditionalQuestChunks = function(quest) {
+    switch (quest) {
+        case 'Dragon Slayer I': return ['11315']
+        case 'Dragon Slayer II': return ['11821', '13620', '13621', '13876', '13877', '15164']
+        case 'The Restless Ghost': return ['12849']
+        case 'Client of Kourend': return ['5944']
+        case 'The Ascent of Arceuus': return ['5178']
+        case 'The Tourist Trap': return ['12847']
+        case 'Nature Spirit': return ['13619']
+        case 'Darkness of Hallowvale': return ['14388']
+        case 'Sins of the Father': return ['14134', '14643', '14644', '14900']
+        case 'A Kingdom Divided': return ['5688', '5692', '6972']
+        case 'Troll Romance': return ['11061']
+        case 'My Arm\'s Big Adventure': return ['10547', '11058']
+        case 'Cabin Fever': return ['14894']
+        case 'Wanted!': return ['11062', '12596']
+        case 'Curse of the Empty Lord': return ['9526', '11316', '11835', '12082', '12084', '12086', '12089', '12092', '12093', '12342', '12337', '12590', '12601', '13117', '13623']
+        case 'Enter the Abyss': return ['9525', '10288', '10547']
+        case 'The Eyes of Glouphrie': return ['9527']
+        case 'The Golem': return ['13617']
+        case 'Monkey Madness I': return ['10794']
+        case 'Song of the Elves': return ['10548']
+        case 'Mage Arena II': return ['12860']
+        case 'Bone Voyage': return ['14907']
+        case 'Skippy and the Mogres': return ['11824']
+        case 'Rag and Bone Man II': return ['13615']
+        default: return []
+    }
+}
+
+let checkIfValidAbovegroundConnection = function(undergroundChunk, abovegroundChunk) {
+    return undergroundChunk === "Zanaris" ? false
+        : undergroundChunk === "Taverley Dungeon" && abovegroundChunk == "11317" ? false
+        : undergroundChunk === "Keldagrim" && abovegroundChunk == "11066" ? false
+        : true;
+}
+
+let isQuestStepRollable = function(questStep, skill, dataType) {
+    let baseChunkDataIn = baseChunkData;
+    questStep = decodeQueryParam(questStep);
+    if (!baseChunkDataIn || Object.keys(baseChunkDataIn).length === 0) {
+        return;
+    }
+    let detailsKeys = ['ItemsDetails', 'ObjectsDetails', 'MonstersDetails', 'NPCsDetails', 'Skill RequirementsDetails']; //, 'ChunksDetails'
+    let skills = [...skillNames];
+    skills.push('Nonskill');
+    if (!chunkInfo['challenges']['Quest'].hasOwnProperty(challenge)) {
+        chunkInfo['challenges']['Quest'][challenge] = {};
+    }
+    detailsKeys.forEach((key) => {
+        let type = key.split('Details')[0].toLowerCase();
+        let written = false;
+        if ((!chunkInfo['challenges']['Quest'][challenge][key] || chunkInfo['challenges']['Quest'][challenge][key].length < 1) && !!chunkInfo['challenges']['Quest'][challenge][key.split('Details')[0]]) {
+            if (!chunkInfo['challenges']['Quest'][challenge][key]) {
+                chunkInfo['challenges']['Quest'][challenge][key] = [];
+            }
+            chunkInfo['challenges']['Quest'][challenge][key.split('Details')[0]].forEach((typeEl) => {
+                if (typeEl.includes('[+]x')) {
+                    chunkInfo['challenges']['Quest'][challenge][key].push(typeEl.split('[+]x')[0] + '[+]');
+                } else {
+                    chunkInfo['challenges']['Quest'][challenge][key].push(typeEl);
+                }
+            });
+        }
+        !!chunkInfo['challenges']['Quest'][challenge][key] && chunkInfo['challenges']['Quest'][challenge][key].forEach((el) => {
+            el.includes('[Thieving] ') && (el = el.split('[Thieving] ').join(''));
+            let formattedSource = '';
+           if (key === 'Skill RequirementsDetails') {
+                written = true;
+                formattedSource = el;
+                let skillReq = el.split(' ')[1];
+                let level = 0;
+                if (!!highestOverall[skillReq] && !!chunkInfo['challenges'][skillReq][highestOverall[skillReq].replaceAll(/\{[0-9]+\}/g, '')]) {
+                    level = chunkInfo['challenges'][skillReq][highestOverall[skillReq].replaceAll(/\{[0-9]+\}/g, '')]['Level'];
+                }
+                if (!(level >= el.split(' ')[0])) {
+                    return false;
+                }
+            } else if (!!baseChunkDataIn[type]) {
+                let els = [];
+                formattedSource = ': ';
+                if (!!chunkInfo['codeItems'][type + 'Plus'] && !!chunkInfo['codeItems'][type + 'Plus'][el]) {
+                    let validElem = false;
+                    chunkInfo['codeItems'][type + 'Plus'][el].forEach((elem) => {
+                        if (!!baseChunkDataIn[type][elem]) {
+                            els.push(elem);
+                            validElem = true;
+                        }
+                    });
+                    !validElem && els.push(el);
+                    let writtenPlus = false;
+                    els.length > 0 && els.forEach((element) => {
+                        if (!!baseChunkDataIn[type][element] && Object.keys(baseChunkDataIn[type][element]).length > 0) {
+                            writtenPlus = true;
+                        }
+                    });
+                    if (!writtenPlus) {
+                        written = true;
+                        return false;
+                    }
+                } else {
+                    !!baseChunkDataIn[type][el] && Object.keys(baseChunkDataIn[type][el]).forEach((source) => {
+                        if ((chunkInfo['codeItems']['boostItems'].hasOwnProperty(skill) && chunkInfo['codeItems']['boostItems'][skill].hasOwnProperty(el)) || ((!chunkInfo['challenges'][skill][challenge].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][challenge]['NonShop'] || baseChunkDataIn[type][el][source] !== 'shop') && (rules['Wield Crafted Items'] || ![...combatSkills, 'BiS', 'Extra'].includes(skill) || chunkInfo['challenges'][skill][challenge]['Label'] === 'Fill Stashes' || (typeof baseChunkDataIn[type][el][source] !== 'string' || !processingSkill[baseChunkDataIn[type][el][source].split('-')[1]])))) {
+                            if (typeof baseChunkDataIn[type][el][source] === "boolean" || !skills.includes(baseChunkDataIn[type][el][source].split('-')[1])) {
+                                if (chunkInfo['chunks'].hasOwnProperty(source.split('-')[0])) {
+                                    let realName = source.match(/^[0-9]+(-[0-9]+)?$/g) ? source.match(/^[0-9]+(-[0-9]+)?$/g)[0] : source;
+                                    if (source.match(/[0-9]+-[0-9]+/g)) {
+                                        realName = chunkInfo['chunks'][source.match(/[0-9]+/g)[0]]['Nickname'] + '(' + source.match(/[0-9]+/g)[0] + ' - Section ' + source.split('-')[1] + ')';
+                                    } else if (source.match(/^[0-9]+(-[0-9]+)?$/g) && !!chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Name']) {
+                                        realName = chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Name'];
+                                    } else if (source.match(/^[0-9]+(-[0-9]+)?$/g) && !!chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Nickname']) {
+                                        realName = chunkInfo['chunks'][source.match(/^[0-9]+(-[0-9]+)?$/g)[0]]['Nickname'] + '(' + source.match(/^[0-9]+(-[0-9]+)?$/g)[0] + ')';
+                                    }
+                                    formattedSource += `<span class='noscroll ${typeof baseChunkDataIn[type][el][source] !== "boolean" && (baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop')) ? 'green' : ''}'>${realName.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}</span>`;
+                                } else {
+                                    let shownSource = source;
+                                    if (shownSource.includes('|')) {
+                                        shownSource = shownSource.split('|')[1].charAt(0).toUpperCase() + shownSource.split('|')[1].slice(1);
+                                    }
+                                    formattedSource += `<span class='noscroll ${typeof baseChunkDataIn[type][el][source] !== "boolean" && (baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop')) ? 'green' : ''}'><a class='link noscroll' href="${"https://oldschool.runescape.wiki/w/" + encodeForUrl(shownSource.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, ''))}" target="_blank">${shownSource.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')}</a></span>`;
+                                }
+                            }
+                            if (typeof baseChunkDataIn[type][el][source] !== "boolean" && skills.includes(baseChunkDataIn[type][el][source].split('-')[1])) {
+                                formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>${baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '')}</span>`;
+                                formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${source.replaceAll(/\|/g, '').replaceAll(/~/g, '').replaceAll(/\*/g, '')})</span> <span onclick="showDetails('` + encodeRFC5987ValueChars(source) + `', '` + baseChunkDataIn[type][el][source].split('-')[1].replaceAll(/\*/g, '') + `', '` + dataType + `', true)"><i class="quest-icon fas fa-info-circle"></i></span>`;
+                            } else if (typeof baseChunkDataIn[type][el][source] !== "boolean" && !baseChunkDataIn[type][el][source].includes('primary') && !baseChunkDataIn[type][el][source].includes('secondary') && baseChunkDataIn[type][el][source] !== 'shop') {
+                                formattedSource += `<span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>-${baseChunkDataIn[type][el][source].replaceAll(/\*/g, '')}</span>`;
+                            } else if (typeof baseChunkDataIn[type][el][source] !== "boolean") {
+                                formattedSource += ` <span class='noscroll ${baseChunkDataIn[type][el][source].includes('primary-') || baseChunkDataIn[type][el][source].includes('shop') ? 'green' : ''}'>(${baseChunkDataIn[type][el][source].replaceAll('primary-', '').replaceAll('secondary-', '').replaceAll(/\*/g, '')}${dropRatesGlobal.hasOwnProperty(source) && dropRatesGlobal[source].hasOwnProperty(el) ? ', ' + dropRatesGlobal[source][el] : ''})</span>`;
+                            }
+                            formattedSource += ', ';
+                        }
+                    });
+                    formattedSource = formattedSource.slice(0, -2);
+                    if (!!baseChunkDataIn[type] && !!baseChunkDataIn[type][el] && Object.keys(baseChunkDataIn[type][el]).length > 10) {
+                        formattedSource = `: <span class="noscroll tosearchdetails" onclick="openSearchDetails('${type}', '${encodeRFC5987ValueChars(el)}')"> Many sources (${Object.keys(baseChunkDataIn[type][el]).length})</span>`;
+                    }
+                    if (formattedSource !== '') {
+                        written = true;
+                        $('#details-data').append(`<span class="noscroll"><b class="noscroll">${el}</b></span><span class="noscroll">${formattedSource}</span><br />`);
+                    } else {
+                        written = true;
+                        if (el === 'Monster[+]') {
+                            $('#details-data').append(`<span class="noscroll"><b class="noscroll">Any monster</b></span><br />`);
+                        } else {
+                            $('#details-data').append(`<span class="noscroll red"><b class="noscroll">${el}</b></span><br />`);
+                        }
+                    }
+                }
+            }
+        });
+        if (!chunkInfo['challenges'][skill][challenge][key] || chunkInfo['challenges'][skill][challenge][key].length === 0 || !written) {
+            $('#details-data').append('<span class="noscroll">None</span><br />');
+        }
+    });
 }
 
 // Changes what the quests are filtered by
@@ -12884,6 +13696,7 @@ let loadData = async function(startup) {
     tasksMap = data2;
     tasksMapReverse = Object.fromEntries(Object.entries(data2).map(([name, id]) => [id, name]));
 
+    rollableQuests = JSON.parse(localStorage.getItem(`rollableQuests-${mid}`)) || {};
     skillNames.forEach((skill) => {
         if (!chunkInfo['challenges'][skill]) {
             chunkInfo['challenges'][skill] = {};
@@ -13607,6 +14420,7 @@ let setData = function() {
     };
     let databaseObject = JSON.parse(JSON.stringify(setSnap));
     delete databaseObject['chunkOrder'];
+    localStorage.setItem(`rollableQuests-${mid}`, JSON.stringify(rollableQuests));
     if (firebase.auth().currentUser) {
         myRef.child('test').set(null, (error) => {
             if (error) {

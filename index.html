@@ -81,6 +81,7 @@
     <li onclick="switchQuestFilterContext('complete')">Show Completed</li>
     <li onclick="switchQuestFilterContext('incomplete')">Show In Progress</li>
     <li onclick="switchQuestFilterContext('unstarted')">Show Not Started</li>
+    <li onclick="switchQuestFilterContext('rollable')">Show Rollable</li>
   </ul>
   <ul class='primarymethods-context-menu'>
     <li class='context-menu-item primarymethods-enable-opt' onclick="switchManualPrimaryContext('toggle')">Enable manual Primary training for this skill</li>
@@ -185,9 +186,10 @@
     </div>
   </div>
   <div class='menu' data-type="header">
-    <button class='pick' onclick="pickCanvas()">Pick Chunk</button>
-    <button class='roll2' onclick="roll2Canvas()">Roll 2</button>
-    <button class='unpick' onclick="unpickCanvas()">Unpick Chunk</button>
+    <button class='pick-quest' onclick="pickQuestCanvas()">Pick Quest</button>
+    <!-- <button class='pick' onclick="pickCanvas()">Pick Chunk</button> -->
+    <!-- <button class='roll2' onclick="roll2Canvas()">Roll 2</button> -->
+    <!-- <button class='unpick' onclick="unpickCanvas()">Unpick Chunk</button> -->
     <button class='center' onclick="centerCanvas()">Center on Unlocked</button>
   </div>
   <div class='menu3'>
