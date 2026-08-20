@@ -2005,6 +2005,12 @@ button.menu2 {
     left: 10px;
 }
 
+.entry-home-menu-img3-container {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+}
+
 .entry-home-about {
     position: absolute;
     z-index: 999;
@@ -2107,6 +2113,22 @@ button.menu2 {
 }
 
 .entry-home3-login a {
+    text-decoration: none;
+    color: white;
+}
+
+.entry-home4-login {
+    position: absolute;
+    right: 15px;
+    bottom: 17px;
+    margin: 0px !important;
+    width: 198px !important;
+    height: 69px !important;
+    border-radius: 15px;
+    text-align: center;
+}
+
+.entry-home4-login a {
     text-decoration: none;
     color: white;
 }
@@ -3236,7 +3258,7 @@ input#searchPlayerMaps {
     float: right;
 }
 
-.active-context-menu-alternatives {
+.active-context-menu-alternatives, .active-context-menu-favorite, .active-context-menu-unfavorite {
     display: none;
 }
 
@@ -4706,6 +4728,10 @@ label .tooltip-base-el:active {
     margin-left: 20px;
 }
 
+.clue-complete-num-input {
+    pointer-events: all;
+}
+
 .rules-names {
     float: left;
     height: 96%;
@@ -5243,8 +5269,9 @@ input#searchChunkSections {
 }
 
 #miscellaneousActionsModal > .modal-content {
-    height: 55%;
+    height: 65%;
     width: 25%;
+    margin-top: -5%;
 }
 
 #passiveLevelModal > .modal-content {
@@ -6878,7 +6905,7 @@ input#searchChunks {
     background-color: var(--color1);
 }
 
-.clipboard-data, .clipboard-data-2, .clipboard-data-3, .clipboard-data-4, .clipboard-data-5 {
+.clipboard-data, .clipboard-data-2, .clipboard-data-3, .clipboard-data-4, .clipboard-data-5, .clipboard-data-6 {
     margin: 0px 15px;
     font-size: 2vh;
     display: flex;
@@ -6949,6 +6976,25 @@ input#searchChunks {
 
 #rules-clipboard-button:hover {
     background-color: rgb(195, 80, 80);
+}
+
+#clues-clipboard-button {
+    background-color: rgb(100, 74, 35);
+    font-size: 2.2vh;
+    color: white;
+    border-width: 1px 1px 1px 1px;
+    border-style: solid;
+    border-color: black;
+    outline: none;
+    -webkit-transition-duration: 0.4s;
+    transition-duration: 0.4s;
+    cursor: pointer;
+    margin: 10px;
+    padding: 5px 10px;
+}
+
+#clues-clipboard-button:hover {
+    background-color: rgb(75, 55, 25);
 }
 
 #equipment-clipboard-button {
@@ -8766,6 +8812,14 @@ input#searchMonsters {
 .quest-steps-data .step.highlighted {
     border: solid 2px var(--colorFlash);
     background-color: var(--color6);
+}
+
+.quest-steps-data .step.extra-highlighted {
+    padding: 15px;
+    border: solid 2px var(--colorFlash);
+    outline: solid 2px var(--colorText);
+    outline-offset: -8px;
+    border-radius: 10px;
 }
 
 .quest-steps-info {
