@@ -133,6 +133,7 @@ let elementalRunes;
 let manualTasks;
 let completeChallenges;
 let backlog;
+let clueCompleteNum;
 let rareDropNum;
 let universalPrimary;
 let elementalStaves;
@@ -170,6 +171,7 @@ let bestEquipmentAltsGlobal = {};
 let manualSections = {};
 let unlockedSections = {};
 let optOutSections = false;
+let optOutSectionsWater = false;
 let maxSkill;
 let userTasks = {};
 let manualPrimary = {};
@@ -179,17 +181,21 @@ let clueTasksPossible = {};
 let areasStructure = {};
 let tempChunkData = {};
 let craftedBisOverride = {};
+let craftedBisOverrideLinking = {};
 let bisOverrideMinLevel = {};
 let readdedCraftedBisTasks = {};
 let didRestart = false;
 let bisUpgrades = {};
 let globalValidsBoosts = {};
+let bringAlongTasks = {};
+let globalEveryDropAltMap = {};
 let bankMemoryFormat = 'Item id	Item name	Item quantity\n';
+let unconnectedAreas;
 
 onmessage = function(e) {
     try {
         eGlobal = e;
-        [
+        ({
             type,
             chunks,
             rules,
@@ -239,14 +245,17 @@ onmessage = function(e) {
             isOnlyManualAreas,
             manualSections,
             optOutSections,
+            optOutSectionsWater,
             maxSkill,
             userTasks,
             manualPrimary,
             updateLevel,
-        ] = eGlobal.data;
+            unconnectedAreas,
+            clueCompleteNum
+        } = eGlobal.data);
 
-        if (updateLevel !== 'difference') {
-            postMessage(['reload']);
+        if (updateLevel !== 'unconnected-areas') {
+            postMessage({ type: 'reload' });
         }
 
         if (isDiary2Tier) {
@@ -271,6 +280,14 @@ onmessage = function(e) {
         if (!secondaryPrimaryNum) {
             secondaryPrimaryNum = "1/1";
         }
+        if (!secondaryPrimaryNum.includes("/")) {
+            secondaryPrimaryNum = secondaryPrimaryNum.length > 0 ? (secondaryPrimaryNum + "/1") : "1/1";
+        }
+        if (typeof clueCompleteNum === "boolean") {
+            clueCompleteNum = 100;
+        } else {
+            clueCompleteNum = parseFloat(clueCompleteNum);
+        }
         if (!chunkInfo) {
             return;
         }
@@ -281,13 +298,14 @@ onmessage = function(e) {
 
         dropRatesGlobal = {};
         dropTablesGlobal = {};
+        bringAlongTasks = {};
 
         chunks = getAllChunkAreas(chunks);
         baseChunkData = gatherChunksInfo(chunks);
-        type === 'current' && postMessage('5%');
+        type === 'current' && postMessage({ type: 'loading-update', percentage: '5%' });
         globalValids = calcChallenges(chunks, baseChunkData);
         baseChunkData = tempChunkData;
-        type === 'current' && postMessage('95%');
+        type === 'current' && postMessage({ type: 'loading-update', percentage: '95%' });
         highestOverall = calcBIS();
 
         let restartCalcs = false;
@@ -297,7 +315,8 @@ onmessage = function(e) {
             !!craftedBisOverride && Object.keys(craftedBisOverride).forEach((skill) => {
                 craftedBisHighestLevel[skill] = 0;
                 !!craftedBisOverride[skill] && Object.keys(craftedBisOverride[skill]).forEach((name) => {
-                    if (Object.values(highestOverall).includes(chunkInfo['challenges'][skill][name]['Output']) && chunkInfo['challenges'][skill][name]['Level'] > bisOverrideMinLevel[skill] && baseChunkData['items'].hasOwnProperty(chunkInfo['challenges'][skill][name]['Output']) && Object.values(baseChunkData['items'][chunkInfo['challenges'][skill][name]['Output']]).filter((source) => !source.includes(skill)).length === 0) {
+                    let isHighestOverallIngredient = Object.values(highestOverall).filter((item) => craftedBisOverrideLinking.hasOwnProperty(item) && craftedBisOverrideLinking[item].hasOwnProperty(chunkInfo['challenges'][skill][name]['Output'])).length > 0;
+                    if ((Object.values(highestOverall).includes(chunkInfo['challenges'][skill][name]['Output']) || isHighestOverallIngredient) && chunkInfo['challenges'][skill][name]['Level'] > bisOverrideMinLevel[skill] && baseChunkData['items'].hasOwnProperty(chunkInfo['challenges'][skill][name]['Output']) && Object.values(baseChunkData['items'][chunkInfo['challenges'][skill][name]['Output']]).filter((source) => !source.includes(skill)).length === 0) {
                         craftedBisHighestLevel[skill] = chunkInfo['challenges'][skill][name]['Level'];
                         if (!toManuallyAdd[skill]) {
                             toManuallyAdd[skill] = {};
@@ -363,7 +382,12 @@ onmessage = function(e) {
                 });
             }
         });
-        type === 'current' && postMessage('100%');
+        Object.keys(bringAlongTasks).filter((skill) => globalValids.hasOwnProperty(skill)).forEach((skill) => {
+            Object.keys(bringAlongTasks[skill]).filter((name) => globalValids[skill].hasOwnProperty(name) && !globalValids[skill].hasOwnProperty(bringAlongTasks[skill][name])).forEach((name) => {
+                globalValids[skill][bringAlongTasks[skill][name]] = chunkInfo['challenges'][skill][bringAlongTasks[skill][name]]['Level'];
+            });
+        });
+        type === 'current' && postMessage({ type: 'loading-update', percentage: '100%' });
         //console.log(globalValids);
 
         let tempChallengeArr;
@@ -372,10 +396,44 @@ onmessage = function(e) {
         //console.log(nonValids);
         //console.log(baseChunkData);
 
-        postMessage([type, globalValids, baseChunkData, chunkInfo, highestCurrent, tempChallengeArr, type === 'current' ? questPointTotal : 1, highestOverall, type === 'current' ? dropRatesGlobal : {}, questProgress, diaryProgress, skillQuestXp, chunks, type === 'current' ? dropTablesGlobal : {}, bestEquipmentAltsGlobal, unlockedSections, type === 'current' ? combatPointTotal : 0, highestOverallCompleted, bisUpgradesOutput, bankMemoryFormat, globalValidsBoosts]);
+        postMessage({
+            type,
+            globalValids,
+            baseChunkData,
+            chunkInfo,
+            highestCurrent,
+            tempChallengeArrSaved: tempChallengeArr,
+            questPointTotal: type === 'current' ? questPointTotal : 1,
+            highestOverall,
+            dropRatesGlobal: type === 'current' ? dropRatesGlobal : {},
+            questProgress,
+            diaryProgress,
+            skillQuestXp,
+            savedChunks: chunks,
+            dropTablesGlobal: type === 'current' ? dropTablesGlobal : {},
+            bestEquipmentAltsGlobal,
+            unlockedSections,
+            combatPointTotal: type === 'current' ? combatPointTotal : 0,
+            highestOverallCompleted,
+            bisUpgrades: bisUpgradesOutput,
+            bankMemoryFormat,
+            globalValidsBoosts,
+            globalEveryDropAltMap
+        });
     } catch (err) {
-        postMessage(['error', err]);
+        postMessage({ type: 'error', err });
     }
+}
+
+// Prints all chunk sections that are not unlocked on the map after calculations (debug)
+let printLockedSections = function() {
+    let allSections = [];
+    Object.keys(chunkInfo['chunks']).filter((chunkId) => chunkInfo['chunks'][chunkId].hasOwnProperty('Sections')).forEach((chunkId) => {
+        Object.keys(chunkInfo['chunks'][chunkId]['Sections']).filter((sectionId) => !unlockedSections.hasOwnProperty(chunkId) || !unlockedSections[chunkId].hasOwnProperty(sectionId) || !unlockedSections[chunkId][sectionId]).forEach((sectionId) => {
+            allSections.push(chunkId + '-' + sectionId);
+        });
+    });
+    console.warn(allSections);
 }
 
 // replaceAll helper
@@ -479,7 +537,9 @@ let loadUserTasks = function() {
                 'Permanent': false
             }
             if (skill !== 'Extra') {
-                chunkInfo['challenges'][skill][name]['Level'] = userTasks[skill][name];
+                let levelSplit = userTasks[skill][name].toString().split('~');
+                chunkInfo['challenges'][skill][name]['Level'] = parseInt(levelSplit[0]);
+                levelSplit.length > 1 && (chunkInfo['challenges'][skill][name]['NoBoost'] = true);
             }
         });
     });
@@ -510,13 +570,13 @@ let calcChallenges = function(chunks, baseChunkData) {
                     }
                     chunkInfo['codeItems']['tasksPlus'].hasOwnProperty(subTask) && chunkInfo['codeItems']['tasksPlus'][subTask].forEach((plusTask) => {
                         if (!!chunkInfo['challenges']['Quest'][plusTask] && chunkInfo['challenges']['Quest'][currNameArr[i]]['BaseQuest'] === chunkInfo['challenges']['Quest'][plusTask]['BaseQuest']) {
-                            manualTasks['Quest'][plusTask] = true;
+                            manualTasks['Quest'][plusTask] = false;
                             currNameArr.push(plusTask);
                         }
                     });
                 } else {
                     if (!!chunkInfo['challenges']['Quest'][subTask] && chunkInfo['challenges']['Quest'][currNameArr[i]]['BaseQuest'] === chunkInfo['challenges']['Quest'][subTask]['BaseQuest']) {
-                        manualTasks['Quest'][subTask] = true;
+                        manualTasks['Quest'][subTask] = false;
                         currNameArr.push(subTask);
                     }
                 }
@@ -546,11 +606,11 @@ let calcChallenges = function(chunks, baseChunkData) {
                 if (!valids[skill]) {
                     valids[skill] = {};
                 }
-                valids[skill][challenge] = userTasks[skill][challenge];
+                valids[skill][challenge] = typeof userTasks[skill][challenge] === 'boolean' ? userTasks[skill][challenge] : parseInt(userTasks[skill][challenge].toString().split('~')[0]);
                 if (!newValids[skill]) {
                     newValids[skill] = {};
                 }
-                newValids[skill][challenge] = userTasks[skill][challenge];
+                newValids[skill][challenge] = typeof userTasks[skill][challenge] === 'boolean' ? userTasks[skill][challenge] : parseInt(userTasks[skill][challenge].toString().split('~')[0]);
                 chunkInfo['challenges'].hasOwnProperty(skill) && chunkInfo['challenges'][skill].hasOwnProperty(challenge) && (chunkInfo['challenges'][skill][challenge]['ManualValid'] = true);
             }
         });
@@ -559,7 +619,7 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Spawns'] && Object.keys(chunkInfo['taskUnlocks']['Spawns']).forEach((item) => {
         Object.keys(chunkInfo['taskUnlocks']['Spawns'][item]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Spawns'][item][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Spawns'][item][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
             if (!tempValid && baseChunkData['items'].hasOwnProperty(item) && baseChunkData['items'][item].hasOwnProperty(chunk)) {
@@ -579,7 +639,7 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['codeItems'] && !!chunkInfo['codeItems']['telegrabSpawns'] && Object.keys(chunkInfo['codeItems']['telegrabSpawns']).forEach((item) => {
         Object.keys(chunkInfo['codeItems']['telegrabSpawns'][item]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['codeItems']['telegrabSpawns'][item][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['codeItems']['telegrabSpawns'][item][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
             if (!tempValid && baseChunkData['items'].hasOwnProperty(item) && baseChunkData['items'][item].hasOwnProperty(chunk)) {
@@ -599,7 +659,7 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Monsters'] && Object.keys(chunkInfo['taskUnlocks']['Monsters']).forEach((monster) => {
         Object.keys(chunkInfo['taskUnlocks']['Monsters'][monster]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Monsters'][monster][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Monsters'][monster][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
             if (!tempValid && baseChunkData['monsters'].hasOwnProperty(monster) && baseChunkData['monsters'][monster].hasOwnProperty(chunk)) {
@@ -699,7 +759,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                                             calcedQuantity = dropTables[drop][item].split('@')[1] * quantity;
                                         }
                                     }
-                                    dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                    let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                    dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                 }
                             });
                         } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -732,7 +793,7 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['NPCs'] && Object.keys(chunkInfo['taskUnlocks']['NPCs']).forEach((npc) => {
         Object.keys(chunkInfo['taskUnlocks']['NPCs'][npc]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['NPCs'][npc][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['NPCs'][npc][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
             if (!tempValid && baseChunkData['npcs'].hasOwnProperty(npc) && baseChunkData['npcs'][npc].hasOwnProperty(chunk)) {
@@ -751,7 +812,7 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Objects'] && Object.keys(chunkInfo['taskUnlocks']['Objects']).forEach((object) => {
         Object.keys(chunkInfo['taskUnlocks']['Objects'][object]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Objects'][object][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Objects'][object][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
             if (!tempValid && baseChunkData['objects'].hasOwnProperty(object) && baseChunkData['objects'][object].hasOwnProperty(chunk)) {
@@ -770,173 +831,201 @@ let calcChallenges = function(chunks, baseChunkData) {
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Shops'] && Object.keys(chunkInfo['taskUnlocks']['Shops']).forEach((shop) => {
         Object.keys(chunkInfo['taskUnlocks']['Shops'][shop]).forEach((chunk) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Shops'][shop][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Shops'][shop][chunk].length));
-            if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+            if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                 tempValid = false;
             }
-            if (!tempValid && baseChunkData['shops'].hasOwnProperty(shop) && baseChunkData['shops'][shop].hasOwnProperty(chunk)) {
-                !!baseChunkData['shops'][shop] && delete baseChunkData['shops'][shop][chunk];
-                if (!!baseChunkData['shops'][shop] && Object.keys(baseChunkData['shops'][shop]).length === 0) {
-                    delete baseChunkData['shops'][shop];
-                    !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return !!baseChunkData['items'][item] }).forEach((item) => {
-                        delete baseChunkData['items'][item][shop];
-                        if (Object.keys(baseChunkData['items'][item]).length <= 0) {
-                            delete baseChunkData['items'][item];
+            if (shop.includes('^')) {
+                let shopItem = shop.split('^')[1];
+                let shopName = shop.split('^')[0];
+                if (!tempValid && baseChunkData['shops'].hasOwnProperty(shopName) && baseChunkData['shops'][shopName].hasOwnProperty(chunk) && !!baseChunkData['items'][shopItem]) {
+                    if (!!baseChunkData['items'][shopItem]) {
+                        delete baseChunkData['items'][shopItem][shopName];
+                        if (Object.keys(baseChunkData['items'][shopItem]).length <= 0) {
+                            delete baseChunkData['items'][shopItem];
                         }
+                    }
+                } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shopName])) {
+                    if ((!minigameShops[shopName] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][shopItem])) {
+                        if (!baseChunkData['items'][shopItem]) {
+                            baseChunkData['items'][shopItem] = {};
+                        }
+                        baseChunkData['items'][shopItem][shopName] = 'shop';
+                    }
+                }
+            } else {
+                if (!tempValid && baseChunkData['shops'].hasOwnProperty(shop) && baseChunkData['shops'][shop].hasOwnProperty(chunk)) {
+                    !!baseChunkData['shops'][shop] && delete baseChunkData['shops'][shop][chunk];
+                    if (!!baseChunkData['shops'][shop] && Object.keys(baseChunkData['shops'][shop]).length === 0) {
+                        delete baseChunkData['shops'][shop];
+                        !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return !!baseChunkData['items'][item] }).forEach((item) => {
+                            delete baseChunkData['items'][item][shop];
+                            if (Object.keys(baseChunkData['items'][item]).length <= 0) {
+                                delete baseChunkData['items'][item];
+                            }
+                        });
+                    }
+                } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shop])) {
+                    if (!baseChunkData['shops'].hasOwnProperty(shop)) {
+                        baseChunkData['shops'][shop] = {};
+                    }
+                    baseChunkData['shops'][shop][chunk] = true;
+                    !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return (!minigameShops[shop] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][item]) }).forEach((item) => {
+                        if (!baseChunkData['items'][item]) {
+                            baseChunkData['items'][item] = {};
+                        }
+                        baseChunkData['items'][item][shop] = 'shop';
                     });
                 }
-            } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shop])) {
-                if (!baseChunkData['shops'].hasOwnProperty(shop)) {
-                    baseChunkData['shops'][shop] = {};
-                }
-                baseChunkData['shops'][shop][chunk] = true;
-                !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return (!minigameShops[shop] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][item]) }).forEach((item) => {
-                    if (!baseChunkData['items'][item]) {
-                        baseChunkData['items'][item] = {};
-                    }
-                    baseChunkData['items'][item][shop] = 'shop';
-                });
             }
         });
     });
     !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Items'] && Object.keys(chunkInfo['taskUnlocks']['Items']).forEach((item) => {
         let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Items'][item].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Items'][item].length));
         let monster = '';
+        let itemName = item;
         let asterisk = '*';
         if (item.includes('^')) {
             asterisk += '^';
             monster = item.split('^')[1];
-            item = item.split('^')[0];
+            itemName = item.split('^')[0];
             monster === '' && (asterisk += '^');
         }
-        if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+        if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
             if (monster !== '' && monster.includes('-npc')) {
-                !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
-                    delete baseChunkData['items'][item][source];
-                    if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                        delete baseChunkData['items'][item];
+                !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
+                    delete baseChunkData['items'][itemName][source];
+                    if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                        delete baseChunkData['items'][itemName];
                     }
                 });
-                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                    dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                    delete dropRatesGlobal[monster][item];
+                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                    dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                    delete dropRatesGlobal[monster][itemName];
                 }
-                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                    dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                    delete dropTablesGlobal[monster][item];
+                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                    dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                    delete dropTablesGlobal[monster][itemName];
                 }
             } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
-                    delete baseChunkData['items'][item][source];
-                    if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                        delete baseChunkData['items'][item];
+                !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
+                    delete baseChunkData['items'][itemName][source];
+                    if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                        delete baseChunkData['items'][itemName];
                     }
                 });
-                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                    dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                    delete dropRatesGlobal[monster][item];
+                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                    dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                    delete dropRatesGlobal[monster][itemName];
                 }
-                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                    dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                    delete dropTablesGlobal[monster][item];
+                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                    dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                    delete dropTablesGlobal[monster][itemName];
                 }
             } else if (asterisk.includes('^') && monster === '') {
-                baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][item])));
-                delete baseChunkData['items'][item];
-                !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                        dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                        delete dropRatesGlobal[monster][item];
+                baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][itemName])));
+                delete baseChunkData['items'][itemName];
+                !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                        dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                        delete dropRatesGlobal[monster][itemName];
                     }
                 });
-                !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                        dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                        delete dropTablesGlobal[monster][item];
+                !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                        dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                        delete dropTablesGlobal[monster][itemName];
                     }
                 });
             } else if (!asterisk.includes('^')) {
-                baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = combineJSONs(baseChunkData['items'][item + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][item]))));
-                delete baseChunkData['items'][item];
+                baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = combineJSONs(baseChunkData['items'][itemName + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][itemName]))));
+                delete baseChunkData['items'][itemName];
             }
-        } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+        } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
             if (monster !== '' && monster.includes('-npc')) {
-                if (!baseChunkData['items'].hasOwnProperty(item)) {
-                    baseChunkData['items'][item] = {};
+                if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                    baseChunkData['items'][itemName] = {};
                 }
                 if (chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0])) {
-                    !!chunkInfo['drops'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                        if (chunkInfo['drops'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                            baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                    !!chunkInfo['drops'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                        if (chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                            baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                         } else {
-                            baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                            baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                         }
                     });
                 } else if (!chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0]) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster.split('-npc')[0])) {
-                    !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                        if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                            baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                    !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                        if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                            baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                         } else {
-                            baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                            baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                         }
                     });
                 }
-                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                    dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                    delete dropRatesGlobal[monster][item + asterisk];
+                if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                    dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                    delete dropRatesGlobal[monster][itemName + asterisk];
                 }
-                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                    dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                    delete dropTablesGlobal[monster][item + asterisk];
+                if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                    dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                    delete dropTablesGlobal[monster][itemName + asterisk];
                 }
             } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(item) && (((parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
-                    if (!baseChunkData['items'].hasOwnProperty(item)) {
-                        baseChunkData['items'][item] = {};
+                if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(itemName) && (((parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
+                    if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                        baseChunkData['items'][itemName] = {};
                     }
                     if (chunkInfo['drops'].hasOwnProperty(monster)) {
-                        !!chunkInfo['drops'][monster][item] && Object.keys(chunkInfo['drops'][monster][item]).forEach((quantity) => {
-                            if (chunkInfo['drops'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster] = 'primary-drop';
+                        !!chunkInfo['drops'][monster][itemName] && Object.keys(chunkInfo['drops'][monster][itemName]).forEach((quantity) => {
+                            if (chunkInfo['drops'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster] = 'secondary-drop';
                             }
                         });
                     } else if (!chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster)) {
-                        !!chunkInfo['skillItems']['Slayer'][monster][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][item]).forEach((quantity) => {
-                            if (chunkInfo['skillItems']['Slayer'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster] = 'primary-drop';
+                        let isSlayerValid = !chunkInfo['slayerMonsters'].hasOwnProperty(monster) || (checkPrimaryMethod('Slayer', newValids, baseChunkData) && (!slayerLocked || chunkInfo['slayerMonsters'][monster] <= slayerLocked['level']) && (!maxSkill || !maxSkill.hasOwnProperty('Slayer') || chunkInfo['slayerMonsters'][monster] <= maxSkill['Slayer'])) || (passiveSkill && passiveSkill.hasOwnProperty('Slayer') && chunkInfo['slayerMonsters'][monster] <= passiveSkill['Slayer']);
+                        if (isSlayerValid) {
+                            let slayerTasks = Object.keys(chunkInfo['challenges']['Slayer']).filter((name) => chunkInfo['challenges']['Slayer'][name]['Output'] === monster);
+                            if (slayerTasks.length > 0 && (!newValids['Slayer'] || !newValids['Slayer'].hasOwnProperty(slayerTasks[0]))) {
+                                isSlayerValid = false;
+                            }
+                        }
+                        isSlayerValid && !!chunkInfo['skillItems']['Slayer'][monster][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName]).forEach((quantity) => {
+                            if (chunkInfo['skillItems']['Slayer'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster] = 'secondary-drop';
                             }
                         });
                     }
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                        dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                        delete dropRatesGlobal[monster][item + asterisk];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                        dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                        delete dropRatesGlobal[monster][itemName + asterisk];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                        dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                        delete dropTablesGlobal[monster][item + asterisk];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                        dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                        delete dropTablesGlobal[monster][itemName + asterisk];
                     }
                 }
             } else if (asterisk.includes('^') && monster === '') {
-                baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                delete baseChunkData['items'][item + asterisk];
-                !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                        dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                        delete dropRatesGlobal[monster][item + asterisk];
+                baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                delete baseChunkData['items'][itemName + asterisk];
+                !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                        dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                        delete dropRatesGlobal[monster][itemName + asterisk];
                     }
                 });
-                !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                        dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                        delete dropTablesGlobal[monster][item + asterisk];
+                !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                        dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                        delete dropTablesGlobal[monster][itemName + asterisk];
                     }
                 });
             } else if (!asterisk.includes('^')) {
-                baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                delete baseChunkData['items'][item + asterisk];
+                baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                delete baseChunkData['items'][itemName + asterisk];
             }
         }
     });
@@ -1065,7 +1154,7 @@ let calcChallenges = function(chunks, baseChunkData) {
 
     do {
         i++;
-        type === 'current' && postMessage(((Math.max(i, .1)) * 5.5) + '%');
+        type === 'current' && postMessage({ type: 'loading-update', percentage: ((Math.max(i, .1)) * 5.5) + '%' });
         !!tempItemSkill && Object.keys(tempItemSkill).forEach((skill) => {
             let skillMax = Math.max(...Object.values(newValids[skill]));
             !!tempItemSkill[skill] && Object.keys(tempItemSkill[skill]).forEach((item) => {
@@ -1094,11 +1183,11 @@ let calcChallenges = function(chunks, baseChunkData) {
                 if (!valids[skill]) {
                     valids[skill] = {};
                 }
-                valids[skill][challenge] = userTasks[skill][challenge];
+                valids[skill][challenge] = typeof userTasks[skill][challenge] === 'boolean' ? userTasks[skill][challenge] : parseInt(userTasks[skill][challenge].toString().split('~')[0]);
                 if (!newValids[skill]) {
                     newValids[skill] = {};
                 }
-                newValids[skill][challenge] = userTasks[skill][challenge];
+                newValids[skill][challenge] = typeof userTasks[skill][challenge] === 'boolean' ? userTasks[skill][challenge] : parseInt(userTasks[skill][challenge].toString().split('~')[0]);
                 chunkInfo['challenges'].hasOwnProperty(skill) && chunkInfo['challenges'][skill].hasOwnProperty(challenge) && (chunkInfo['challenges'][skill][challenge]['ManualValid'] = true);
             });
         });
@@ -1121,21 +1210,23 @@ let calcChallenges = function(chunks, baseChunkData) {
                     if (!!challenge && rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(skill) && (!chunkInfo['challenges'][skill].hasOwnProperty(challenge) ? !chunkInfo['challenges'][skill][challenge].hasOwnProperty('NoBoost') : !chunkInfo['challenges'][skill][challenge].hasOwnProperty('NoBoost')) && (!completedChallenges[skill] || (!completedChallenges[skill].hasOwnProperty(challenge) && !completedChallenges[skill][challenge.replaceAll('#', '/')]))) {
                         Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                             if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                if (boost !== 'Crystal saw') {
-                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                        let possibleBoost = Math.floor(newValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        possibleBoost = Math.floor((newValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        if (possibleBoost > bestBoost) {
-                                            bestBoost = possibleBoost;
+                                if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                                    if (boost !== 'Crystal saw') {
+                                        if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                            let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                            let possibleBoost = Math.floor(newValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            possibleBoost = Math.floor((newValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            if (possibleBoost > bestBoost) {
+                                                bestBoost = possibleBoost;
+                                            }
+                                        } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                            bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                         }
-                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                    }
-                                } else if (skill === 'Construction') {
-                                    if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
-                                        ownsCrystalSaw = true;
-                                        chunkInfo['challenges'][skill][challenge]['ItemsDetails'].push('Crystal saw');
+                                    } else if (skill === 'Construction') {
+                                        if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
+                                            ownsCrystalSaw = true;
+                                            chunkInfo['challenges'][skill][challenge]['ItemsDetails'].push('Crystal saw');
+                                        }
                                     }
                                 }
                             }
@@ -1168,21 +1259,23 @@ let calcChallenges = function(chunks, baseChunkData) {
                             if (!!challenge && newValids.hasOwnProperty(subSkill) && rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(subSkill) && (!chunkInfo['challenges'][subSkill].hasOwnProperty(challenge) ? !chunkInfo['challenges'][skill][challenge].hasOwnProperty('NoBoost') : !chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('NoBoost')) && (!completedChallenges[subSkill] || (!completedChallenges[subSkill].hasOwnProperty(challenge) && !completedChallenges[subSkill][challenge.replaceAll('#', '/')]))) {
                                 Object.keys(chunkInfo['codeItems']['boostItems'][subSkill]).forEach((boost) => {
                                     if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                        if (boost !== 'Crystal saw') {
-                                            if (typeof chunkInfo['codeItems']['boostItems'][subSkill][boost] === 'string') {
-                                                let stringSplit = chunkInfo['codeItems']['boostItems'][subSkill][boost].split('%+');
-                                                let possibleBoost = Math.floor(newValids[subSkill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                                possibleBoost = Math.floor((newValids[subSkill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                                if (possibleBoost > bestBoost) {
-                                                    bestBoost = possibleBoost;
+                                        if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(subSkill) || !chunkInfo['codeItems']['boostTaskBans'][subSkill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][subSkill][challenge].includes(boost)) {
+                                            if (boost !== 'Crystal saw') {
+                                                if (typeof chunkInfo['codeItems']['boostItems'][subSkill][boost] === 'string') {
+                                                    let stringSplit = chunkInfo['codeItems']['boostItems'][subSkill][boost].split('%+');
+                                                    let possibleBoost = Math.floor(newValids[subSkill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                    possibleBoost = Math.floor((newValids[subSkill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                    if (possibleBoost > bestBoost) {
+                                                        bestBoost = possibleBoost;
+                                                    }
+                                                } else if (chunkInfo['codeItems']['boostItems'][subSkill][boost] > bestBoost) {
+                                                    bestBoost = chunkInfo['codeItems']['boostItems'][subSkill][boost];
                                                 }
-                                            } else if (chunkInfo['codeItems']['boostItems'][subSkill][boost] > bestBoost) {
-                                                bestBoost = chunkInfo['codeItems']['boostItems'][subSkill][boost];
-                                            }
-                                        } else if (subSkill === 'Construction' && chunkInfo['challenges'][subSkill].hasOwnProperty(challenge)) {
-                                            if (chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][subSkill][challenge]['Items'].includes('Saw[+]')) {
-                                                ownsCrystalSaw = true;
-                                                chunkInfo['challenges'][subSkill][challenge]['ItemsDetails'].push('Crystal saw');
+                                            } else if (subSkill === 'Construction' && chunkInfo['challenges'][subSkill].hasOwnProperty(challenge)) {
+                                                if (chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][subSkill][challenge]['Items'].includes('Saw[+]')) {
+                                                    ownsCrystalSaw = true;
+                                                    chunkInfo['challenges'][subSkill][challenge]['ItemsDetails'].push('Crystal saw');
+                                                }
                                             }
                                         }
                                     }
@@ -1208,9 +1301,58 @@ let calcChallenges = function(chunks, baseChunkData) {
                             return;
                         }
                     }
+                    if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('SkillsNeededSub')) {
+                        let skillsNeededInvalid = false;
+                        Object.keys(chunkInfo['challenges'][skill][challenge]['SkillsNeededSub']).some(taskSkill => {
+                            if ((!checkPrimaryMethod(taskSkill, newValids, baseChunkData) || (taskSkill === 'Slayer' && (!!slayerLocked && chunkInfo['challenges'][skill][challenge]['SkillsNeededSub'][taskSkill] > slayerLocked['level'])) || (!!maxSkill && maxSkill.hasOwnProperty(taskSkill) && chunkInfo['challenges'][skill][challenge]['SkillsNeededSub'][taskSkill] > maxSkill[taskSkill])) && !(!!passiveSkill && passiveSkill.hasOwnProperty(taskSkill) && passiveSkill[taskSkill] > 1 && chunkInfo['challenges'][skill][challenge]['SkillsNeededSub'][taskSkill] <= passiveSkill[taskSkill])) {
+                                skillsNeededInvalid = true;
+                                return true;
+                            }
+                        });
+                        if (skillsNeededInvalid) {
+                            if (!nonValids.hasOwnProperty(challenge)) {
+                                nonValids[challenge] = [];
+                            }
+                            nonValids[challenge] = [...nonValids[challenge], 'SkillsNeededSub'];
+                            !!newValids[skill] && delete newValids[skill][challenge];
+                            !!valids[skill] && delete valids[skill][challenge];
+                            tasksModified = true;
+                        }
+                        if ((!newValids.hasOwnProperty(skill) || !newValids[skill].hasOwnProperty(challenge)) && (!valids.hasOwnProperty(skill) || !valids[skill].hasOwnProperty(challenge))) {
+                            return;
+                        }
+                    }
                     if ((skill !== 'Extra' || chunkInfo['challenges'][skill][challenge].hasOwnProperty('Requirements')) && savedValids.hasOwnProperty(skill) && savedValids[skill].hasOwnProperty(challenge)) {
                         fullyValid = true;
                         !!chunkInfo['challenges'][skill][challenge]['Tasks'] && Object.keys(chunkInfo['challenges'][skill][challenge]['Tasks']).forEach((subTask) => {
+                            let subSkill = chunkInfo['challenges'][skill][challenge]['Tasks'][subTask];
+                            let bestBoostSub = 0;
+                            let ownsCrystalSaw = false;
+                            if (!!challenge && newValids.hasOwnProperty(subSkill) && rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(subSkill) && (!chunkInfo['challenges'][subSkill].hasOwnProperty(challenge) ? !chunkInfo['challenges'][skill][challenge].hasOwnProperty('NoBoost') : !chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('NoBoost')) && (!completedChallenges[subSkill] || (!completedChallenges[subSkill].hasOwnProperty(challenge) && !completedChallenges[subSkill][challenge.replaceAll('#', '/')]))) {
+                                Object.keys(chunkInfo['codeItems']['boostItems'][subSkill]).forEach((boost) => {
+                                    if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
+                                        if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(subSkill) || !chunkInfo['codeItems']['boostTaskBans'][subSkill].hasOwnProperty(subTask) || !chunkInfo['codeItems']['boostTaskBans'][subSkill][subTask].includes(boost)) {
+                                            if (boost !== 'Crystal saw') {
+                                                if (typeof chunkInfo['codeItems']['boostItems'][subSkill][boost] === 'string') {
+                                                    let stringSplit = chunkInfo['codeItems']['boostItems'][subSkill][boost].split('%+');
+                                                    let possibleBoost = Math.floor(newValids[subSkill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                    possibleBoost = Math.floor((newValids[subSkill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                    if (possibleBoost > bestBoostSub) {
+                                                        bestBoostSub = possibleBoost;
+                                                    }
+                                                } else if (chunkInfo['codeItems']['boostItems'][subSkill][boost] > bestBoostSub) {
+                                                    bestBoostSub = chunkInfo['codeItems']['boostItems'][subSkill][boost];
+                                                }
+                                            } else if (subSkill === 'Construction' && chunkInfo['challenges'][subSkill].hasOwnProperty(challenge)) {
+                                                if (chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][subSkill][challenge]['Items'].includes('Saw[+]')) {
+                                                    ownsCrystalSaw = true;
+                                                    chunkInfo['challenges'][subSkill][challenge]['ItemsDetails'].push('Crystal saw');
+                                                }
+                                            }
+                                        }
+                                    }
+                                });
+                            }
                             if (subTask.includes('[+]') && tasksPlus.hasOwnProperty(subTask.split('[+]x')[0].replaceAll('[+]', '') + '[+]')) {
                                 if (subTask.includes('[+]x')) {
                                     let xNum = parseInt(subTask.split('[+]x')[1]);
@@ -1302,7 +1444,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                                         highestCompletedLevel = chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][task]['Level'];
                                     }
                                 });
-                                if (!savedValids.hasOwnProperty(skill) || !savedValids[skill].hasOwnProperty(challenge) || (!checkPrimaryMethod(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask], savedValids, baseChunkData) && (!passiveSkill || !passiveSkill.hasOwnProperty(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]) || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level']) && (highestCompletedLevel <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || highestCompletedLevel < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level']) && (!chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] > 1)) || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || !savedValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !savedValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]))) || (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) || backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0].replaceAll('#', '/'))))) {
+                                if (!savedValids.hasOwnProperty(skill) || !savedValids[skill].hasOwnProperty(challenge) || (!checkPrimaryMethod(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask], savedValids, baseChunkData) && (!passiveSkill || !passiveSkill.hasOwnProperty(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]) || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] + bestBoostSub < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level']) && (highestCompletedLevel <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || highestCompletedLevel < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level']) && (!chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] > 1)) || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || !savedValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !savedValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]))) || (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) || backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0].replaceAll('#', '/'))))) {
                                     if (!(skill === 'Diary' && (chunkInfo['challenges'][skill][challenge]['Tasks'][subTask] === 'Diary' || subTask.includes('--')) && chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !chunkInfo['challenges'][skill][challenge]['ManualShow'] && (rules['Show Diary Tasks Any'] || chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['BaseQuest'] === 'Combat Achievements')) && !chunkInfo['challenges'][skill][challenge]['ManualValid']) {
                                         if (!nonValids.hasOwnProperty(challenge)) {
                                             nonValids[challenge] = [];
@@ -1343,8 +1485,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                                     highestLevel = chunkInfo['challenges'][req][task]['Level'];
                                 }
                             });
-                            return !checkPrimaryMethod(req, newValids, baseChunkData) && !chunkInfo['challenges'][skill][challenge]['ManualValid'] && (!passiveSkill || !passiveSkill.hasOwnProperty(req) || passiveSkill[req] <= 1 || passiveSkill[req] < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]]) && (highestLevel <= 1 || highestLevel < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]]);
-                        }).some(req => {
+                            return (!checkPrimaryMethod(req, newValids, baseChunkData) && !chunkInfo['challenges'][skill][challenge]['ManualValid'] && (!passiveSkill || !passiveSkill.hasOwnProperty(req) || passiveSkill[req] <= 1 || passiveSkill[req] < chunkInfo['challenges'][skill][challenge]['Requirements'][req]) && (highestLevel <= 1 || highestLevel < chunkInfo['challenges'][skill][challenge]['Requirements'][req])) || (!!maxSkill && maxSkill.hasOwnProperty(req) && chunkInfo['challenges'][skill][challenge]['Requirements'][req] > maxSkill[req]);
+                        }).some((req) => {
                             if (!nonValids.hasOwnProperty(challenge)) {
                                 nonValids[challenge] = [];
                             }
@@ -1395,7 +1537,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                 });
             });
             leftoversCount++;
-            type === 'current' && postMessage(((Math.max(i, .1) + (.16 * Math.min(leftoversCount, 5))) * 5.5) + '%');
+            type === 'current' && postMessage({ type: 'loading-update', percentage: ((Math.max(i, .1) + (.16 * Math.min(leftoversCount, 5))) * 5.5) + '%' });
         }
         Object.keys(newValids).filter((skill) => { return skill !== 'BiS' }).forEach((skill) => {
             let skillIsPrimary = checkPrimaryMethod(skill, newValids, baseChunkData);
@@ -1505,7 +1647,38 @@ let calcChallenges = function(chunks, baseChunkData) {
                                 highestCompletedLevel = chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][task]['Level'];
                             }
                         });
-                        if (!newValids.hasOwnProperty(skill) || !newValids[skill].hasOwnProperty(challenge) || (!checkPrimaryMethod(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask], newValids, baseChunkData) && (!passiveSkill || !passiveSkill.hasOwnProperty(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]) || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level']) && (highestCompletedLevel <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || highestCompletedLevel < chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'])) || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || !newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]))) || (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) || backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0].replaceAll('#', '/'))))) {
+                        let tempLevel = !!newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) ? newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] : chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'];
+                        if (rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]) && !!chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && !!chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] && !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]].hasOwnProperty('NoBoost')) {
+                            let bestBoost = 0;
+                            let ownsCrystalSaw = false;
+                            Object.keys(chunkInfo['codeItems']['boostItems'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]]).forEach((boost) => {
+                                if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
+                                    if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                                        if (boost !== 'Crystal saw') {
+                                            if (typeof chunkInfo['codeItems']['boostItems'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][boost] === 'string') {
+                                                let stringSplit = chunkInfo['codeItems']['boostItems'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][boost].split('%+');
+                                                let possibleBoost = Math.floor(chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                possibleBoost = Math.floor((chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                                if (possibleBoost > bestBoost) {
+                                                    bestBoost = possibleBoost;
+                                                }
+                                            } else if (chunkInfo['codeItems']['boostItems'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][boost] > bestBoost) {
+                                                bestBoost = chunkInfo['codeItems']['boostItems'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][boost];
+                                            }
+                                        } else if (chunkInfo['challenges'][skill][challenge]['Tasks'][subTask] === 'Construction') {
+                                            if (chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]].hasOwnProperty('Items') && chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Items'].includes('Saw[+]')) {
+                                                ownsCrystalSaw = true;
+                                            }
+                                        }
+                                    }
+                                }
+                            });
+                            if (chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] - (bestBoost + (ownsCrystalSaw ? 3 : 0)) < 1) {
+                                bestBoost = chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['Level'] - 1;
+                            }
+                            tempLevel = tempLevel - (bestBoost + (ownsCrystalSaw ? 3 : 0));
+                        }
+                        if (!newValids.hasOwnProperty(skill) || !newValids[skill].hasOwnProperty(challenge) || (!checkPrimaryMethod(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask], newValids, baseChunkData) && (!passiveSkill || !passiveSkill.hasOwnProperty(chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]) || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || passiveSkill[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] < tempLevel) && (highestCompletedLevel <= 1 || !chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]] || highestCompletedLevel < tempLevel)) || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || !newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] || (!valids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !newValids[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]))) || (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]] && (backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) || backlog[chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0].replaceAll('#', '/'))))) {
                             if (!(skill === 'Diary' && (chunkInfo['challenges'][skill][challenge]['Tasks'][subTask] === 'Diary' || subTask.includes('--')) && chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]].hasOwnProperty(subTask.split('--')[0]) && !chunkInfo['challenges'][skill][challenge]['ManualShow'] && (rules['Show Diary Tasks Any'] || chunkInfo['challenges'][chunkInfo['challenges'][skill][challenge]['Tasks'][subTask]][subTask.split('--')[0]]['BaseQuest'] === 'Combat Achievements')) && !chunkInfo['challenges'][skill][challenge]['ManualValid']) {
                                 if (!nonValids.hasOwnProperty(challenge)) {
                                     nonValids[challenge] = [];
@@ -1545,7 +1718,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                             highestLevel = chunkInfo['challenges'][req][task]['Level'];
                         }
                     });
-                    return !checkPrimaryMethod(req, newValids, baseChunkData) && !chunkInfo['challenges'][skill][challenge]['ManualValid'] && (!passiveSkill || !passiveSkill.hasOwnProperty(req) || passiveSkill[req] <= 1 || passiveSkill[req] < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]]) && (highestLevel <= 1 || highestLevel < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]]);
+                    return (!checkPrimaryMethod(req, newValids, baseChunkData) && !chunkInfo['challenges'][skill][challenge]['ManualValid'] && (!passiveSkill || !passiveSkill.hasOwnProperty(req) || passiveSkill[req] <= 1 || passiveSkill[req] < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]]) && (highestLevel <= 1 || highestLevel < chunkInfo['challenges'][req][chunkInfo['challenges'][skill][challenge]['Requirements'][req]])) || (!!maxSkill && maxSkill.hasOwnProperty(req) && chunkInfo['challenges'][skill][challenge]['Requirements'][req] > maxSkill[req]);
                 }).some(req => {
                     if (!nonValids.hasOwnProperty(challenge)) {
                         nonValids[challenge] = [];
@@ -1717,7 +1890,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                         });
                     }
                     if (challenge.hasOwnProperty('Skills')) {
-                        let subSkillValid = !(Object.keys(challenge['Skills']).filter((subSkill) => { return !checkPrimaryMethod(subSkill, newValids, baseChunkData) || (subSkill === 'Slayer' && !!slayerLocked && challenge['Skills'][subSkill] > slayerLocked['level']) || (!!maxSkill && maxSkill.hasOwnProperty(subSkill) && challenge['Skills'][subSkill] > maxSkill[subSkill]) }).length > 0);
+                        let subSkillValid = !(Object.keys(challenge['Skills']).filter((subSkill) => { return !checkPrimaryMethod(subSkill, newValids, baseChunkData) && (subSkill !== 'Slayer' || !slayerLocked || challenge['Skills'][subSkill] > slayerLocked['level']) && (!passiveSkill || !passiveSkill.hasOwnProperty(subSkill) || passiveSkill[subSkill] <= 1 || challenge['Skills'][subSkill] > passiveSkill[subSkill]) && (!maxSkill || !maxSkill.hasOwnProperty(subSkill) || challenge['Skills'][subSkill] > maxSkill[subSkill]) }).length > 0);
                         if (!subSkillValid) {
                             !!newValids[skill] && delete newValids[skill][name];
                             !!valids[skill] && delete valids[skill][name];
@@ -1735,7 +1908,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                 let lowestItem;
                 let lowestName;
                 let taskIsRemoved;
-                tempItemSkill[skill][item].filter((name) => { return !!chunkInfo['challenges'][skill][name] && !chunkInfo['challenges'][skill][name].hasOwnProperty('NoXp') && !chunkInfo['challenges'][skill][name].hasOwnProperty('AllowMulti') }).forEach((name) => {
+                tempItemSkill[skill][item].filter((name) => { return !!chunkInfo['challenges'][skill][name] && !chunkInfo['challenges'][skill][name].hasOwnProperty('NoXp') && !chunkInfo['challenges'][skill][name].hasOwnProperty('AllowMulti') && !chunkInfo['challenges'][skill][name]['NeverShow'] }).forEach((name) => {
                     taskIsRemoved = false;
                     let challenge = chunkInfo['challenges'][skill][name];
                     if (challenge.hasOwnProperty('Tasks')) {
@@ -1753,7 +1926,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                         });
                     }
                     if (challenge.hasOwnProperty('Skills')) {
-                        let subSkillValid = !(Object.keys(challenge['Skills']).filter((subSkill) => { return !checkPrimaryMethod(subSkill, newValids, baseChunkData) || (subSkill === 'Slayer' && !!slayerLocked && challenge['Skills'][subSkill] > slayerLocked['level']) || (!!maxSkill && maxSkill.hasOwnProperty(subSkill) && challenge['Skills'][subSkill] > maxSkill[subSkill]) }).length > 0);
+                        let subSkillValid = !(Object.keys(challenge['Skills']).filter((subSkill) => { return (!checkPrimaryMethod(subSkill, newValids, baseChunkData) || (subSkill === 'Slayer' && !!slayerLocked && challenge['Skills'][subSkill] > slayerLocked['level']) || (!!maxSkill && maxSkill.hasOwnProperty(subSkill) && challenge['Skills'][subSkill] > maxSkill[subSkill])) && challenge['Skills'][subSkill] > 1 }).length > 0);
                         if (!subSkillValid) {
                             !!newValids[skill] && delete newValids[skill][name];
                             !!valids[skill] && delete valids[skill][name];
@@ -1810,20 +1983,22 @@ let calcChallenges = function(chunks, baseChunkData) {
                     let ownsCrystalSaw = false;
                     Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                         if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                            if (boost !== 'Crystal saw') {
-                                if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                    let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                    let possibleBoost = Math.floor(chunkInfo['challenges'][skill][challenge]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    possibleBoost = Math.floor((chunkInfo['challenges'][skill][challenge]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    if (possibleBoost > bestBoost) {
-                                        bestBoost = possibleBoost;
+                            if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                                if (boost !== 'Crystal saw') {
+                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                        let possibleBoost = Math.floor(chunkInfo['challenges'][skill][challenge]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        possibleBoost = Math.floor((chunkInfo['challenges'][skill][challenge]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        if (possibleBoost > bestBoost) {
+                                            bestBoost = possibleBoost;
+                                        }
+                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                     }
-                                } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                    bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                }
-                            } else if (skill === 'Construction') {
-                                if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
-                                    ownsCrystalSaw = true;
+                                } else if (skill === 'Construction') {
+                                    if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
+                                        ownsCrystalSaw = true;
+                                    }
                                 }
                             }
                         }
@@ -1852,20 +2027,22 @@ let calcChallenges = function(chunks, baseChunkData) {
                         let ownsCrystalSaw = false;
                         Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                             if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                if (boost !== 'Crystal saw') {
-                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                        let possibleBoost = Math.floor(chunkInfo['challenges'][skill][name]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        possibleBoost = Math.floor((chunkInfo['challenges'][skill][name]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        if (possibleBoost > bestBoost) {
-                                            bestBoost = possibleBoost;
+                                if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(name) || !chunkInfo['codeItems']['boostTaskBans'][skill][name].includes(boost)) {
+                                    if (boost !== 'Crystal saw') {
+                                        if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                            let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                            let possibleBoost = Math.floor(chunkInfo['challenges'][skill][name]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            possibleBoost = Math.floor((chunkInfo['challenges'][skill][name]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            if (possibleBoost > bestBoost) {
+                                                bestBoost = possibleBoost;
+                                            }
+                                        } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                            bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                         }
-                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                    }
-                                } else if (skill === 'Construction') {
-                                    if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
-                                        ownsCrystalSaw = true;
+                                    } else if (skill === 'Construction') {
+                                        if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
+                                            ownsCrystalSaw = true;
+                                        }
                                     }
                                 }
                             }
@@ -1934,8 +2111,8 @@ let calcChallenges = function(chunks, baseChunkData) {
         let sectionsAdded = false;
         newValids.hasOwnProperty('Nonskill') && Object.keys(newValids['Nonskill']).filter((task) => { return !!chunkInfo['challenges']['Nonskill'][task] && chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('ConnectsSections') && chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('Sections') }).forEach((task) => {
             let chunksValid = chunkInfo['challenges']['Nonskill'][task]['Sections'].filter((section) => chunks.hasOwnProperty(section.split('-')[0])).length === chunkInfo['challenges']['Nonskill'][task]['Sections'].length;
-            let oneSectionValid = chunkInfo['challenges']['Nonskill'][task]['Sections'].filter((section) => !section.includes('-') || (unlockedSections[section.split('-')[0]] && unlockedSections[section.split('-')[0]][section.split('-')[1]])).length > 0;
-            chunksValid && oneSectionValid && chunkInfo['challenges']['Nonskill'][task]['Sections'].filter((section) => section.includes('-') && chunks.hasOwnProperty(section.split('-')[0]) && (!unlockedSections[section.split('-')[0]] || !unlockedSections[section.split('-')[0]][section.split('-')[1]])).forEach((section) => {
+            let oneSectionValid = chunkInfo['challenges']['Nonskill'][task]['Sections'].length === 1 || chunkInfo['challenges']['Nonskill'][task]['Sections'].filter((section) => !section.includes('-') || (unlockedSections[section.split('-')[0]] && unlockedSections[section.split('-')[0]][section.split('-')[1]])).length > 0;
+            chunksValid && oneSectionValid && chunkInfo['challenges']['Nonskill'][task]['Sections'].filter((section) => section.includes('-') && chunks.hasOwnProperty(section.split('-')[0]) && (!unlockedSections[section.split('-')[0]] || !unlockedSections[section.split('-')[0]][section.split('-')[1]]) && (!manualSections[section.split('-')[0]] || manualSections[section.split('-')[0]][section.split('-')[1]] !== false)).forEach((section) => {
                 if (!unlockedSections[section.split('-')[0]]) {
                     unlockedSections[section.split('-')[0]] = {};
                 }
@@ -1999,7 +2176,7 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Spawns'] && Object.keys(chunkInfo['taskUnlocks']['Spawns']).forEach((item) => {
             Object.keys(chunkInfo['taskUnlocks']['Spawns'][item]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Spawns'][item][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Spawns'][item][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
                 if (!tempValid && baseChunkData['items'].hasOwnProperty(item) && baseChunkData['items'][item].hasOwnProperty(chunk)) {
@@ -2019,7 +2196,7 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['codeItems'] && !!chunkInfo['codeItems']['telegrabSpawns'] && Object.keys(chunkInfo['codeItems']['telegrabSpawns']).forEach((item) => {
             Object.keys(chunkInfo['codeItems']['telegrabSpawns'][item]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['codeItems']['telegrabSpawns'][item][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['codeItems']['telegrabSpawns'][item][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
                 if (!tempValid && baseChunkData['items'].hasOwnProperty(item) && baseChunkData['items'][item].hasOwnProperty(chunk)) {
@@ -2039,7 +2216,7 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Monsters'] && Object.keys(chunkInfo['taskUnlocks']['Monsters']).forEach((monster) => {
             Object.keys(chunkInfo['taskUnlocks']['Monsters'][monster]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Monsters'][monster][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Monsters'][monster][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
                 if (!tempValid && baseChunkData['monsters'].hasOwnProperty(monster) && baseChunkData['monsters'][monster].hasOwnProperty(chunk)) {
@@ -2139,7 +2316,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                                                 calcedQuantity = dropTables[drop][item].split('@')[1] * quantity;
                                             }
                                         }
-                                        dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                        let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                        dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                     }
                                 });
                             } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -2172,7 +2350,7 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['NPCs'] && Object.keys(chunkInfo['taskUnlocks']['NPCs']).forEach((npc) => {
             Object.keys(chunkInfo['taskUnlocks']['NPCs'][npc]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['NPCs'][npc][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['NPCs'][npc][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
                 if (!tempValid && baseChunkData['npcs'].hasOwnProperty(npc) && baseChunkData['npcs'][npc].hasOwnProperty(chunk)) {
@@ -2191,7 +2369,7 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Objects'] && Object.keys(chunkInfo['taskUnlocks']['Objects']).forEach((object) => {
             Object.keys(chunkInfo['taskUnlocks']['Objects'][object]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Objects'][object][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Objects'][object][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
                 if (!tempValid && baseChunkData['objects'].hasOwnProperty(object) && baseChunkData['objects'][object].hasOwnProperty(chunk)) {
@@ -2210,31 +2388,51 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Shops'] && Object.keys(chunkInfo['taskUnlocks']['Shops']).forEach((shop) => {
             Object.keys(chunkInfo['taskUnlocks']['Shops'][shop]).forEach((chunk) => {
                 let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Shops'][shop][chunk].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Shops'][shop][chunk].length));
-                if ((!chunk.match(/^[0-9]+(-[0-9]+)$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+(-[0-9]+)$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
+                if ((!chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && !chunks.hasOwnProperty(chunk)) || (chunk.match(/^[0-9]+-(W)?[0-9]+$/g) && (!chunks.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections.hasOwnProperty(chunk.split('-')[0]) || !unlockedSections[chunk.split('-')[0]].hasOwnProperty(chunk.split('-')[1])))) {
                     tempValid = false;
                 }
-                if (!tempValid && baseChunkData['shops'].hasOwnProperty(shop) && baseChunkData['shops'][shop].hasOwnProperty(chunk)) {
-                    !!baseChunkData['shops'][shop] && delete baseChunkData['shops'][shop][chunk];
-                    if (!!baseChunkData['shops'][shop] && Object.keys(baseChunkData['shops'][shop]).length === 0) {
-                        delete baseChunkData['shops'][shop];
-                        !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return !!baseChunkData['items'][item] }).forEach((item) => {
-                            delete baseChunkData['items'][item][shop];
-                            if (Object.keys(baseChunkData['items'][item]).length <= 0) {
-                                delete baseChunkData['items'][item];
+                if (shop.includes('^')) {
+                    let shopItem = shop.split('^')[1];
+                    let shopName = shop.split('^')[0];
+                    if (!tempValid && baseChunkData['shops'].hasOwnProperty(shopName) && baseChunkData['shops'][shopName].hasOwnProperty(chunk) && !!baseChunkData['items'][shopItem]) {
+                        if (!!baseChunkData['items'][shopItem]) {
+                            delete baseChunkData['items'][shopItem][shopName];
+                            if (Object.keys(baseChunkData['items'][shopItem]).length <= 0) {
+                                delete baseChunkData['items'][shopItem];
                             }
+                        }
+                    } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shopName])) {
+                        if ((!minigameShops[shopName] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][shopItem])) {
+                            if (!baseChunkData['items'][shopItem]) {
+                                baseChunkData['items'][shopItem] = {};
+                            }
+                            baseChunkData['items'][shopItem][shopName] = 'shop';
+                        }
+                    }
+                } else {
+                    if (!tempValid && baseChunkData['shops'].hasOwnProperty(shop) && baseChunkData['shops'][shop].hasOwnProperty(chunk)) {
+                        !!baseChunkData['shops'][shop] && delete baseChunkData['shops'][shop][chunk];
+                        if (!!baseChunkData['shops'][shop] && Object.keys(baseChunkData['shops'][shop]).length === 0) {
+                            delete baseChunkData['shops'][shop];
+                            !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return !!baseChunkData['items'][item] }).forEach((item) => {
+                                delete baseChunkData['items'][item][shop];
+                                if (Object.keys(baseChunkData['items'][item]).length <= 0) {
+                                    delete baseChunkData['items'][item];
+                                }
+                            });
+                        }
+                    } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shop])) {
+                        if (!baseChunkData['shops'].hasOwnProperty(shop)) {
+                            baseChunkData['shops'][shop] = {};
+                        }
+                        baseChunkData['shops'][shop][chunk] = true;
+                        !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return (!minigameShops[shop] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][item]) }).forEach((item) => {
+                            if (!baseChunkData['items'][item]) {
+                                baseChunkData['items'][item] = {};
+                            }
+                            baseChunkData['items'][item][shop] = 'shop';
                         });
                     }
-                } else if (tempValid && (!backloggedSources['shops'] || !backloggedSources['shops'][shop])) {
-                    if (!baseChunkData['shops'].hasOwnProperty(shop)) {
-                        baseChunkData['shops'][shop] = {};
-                    }
-                    baseChunkData['shops'][shop][chunk] = true;
-                    !!chunkInfo['shopItems'][shop] && Object.keys(chunkInfo['shopItems'][shop]).filter((item) => { return (!minigameShops[shop] || rules['Minigame']) && (!backloggedSources['items'] || !backloggedSources['items'][item]) }).forEach((item) => {
-                        if (!baseChunkData['items'][item]) {
-                            baseChunkData['items'][item] = {};
-                        }
-                        baseChunkData['items'][item][shop] = 'shop';
-                    });
                 }
             });
         });
@@ -2242,154 +2440,162 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Items'] && Object.keys(chunkInfo['taskUnlocks']['Items']).forEach((item) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Items'][item].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Items'][item].length));
             let monster = '';
+            let itemName = item;
             let asterisk = '*';
             if (item.includes('^')) {
                 asterisk += '^';
                 monster = item.split('^')[1];
-                item = item.split('^')[0];
+                itemName = item.split('^')[0];
                 monster === '' && (asterisk += '^');
             }
-            if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+            if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
                 if (monster !== '' && monster.includes('-npc')) {
-                    !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
-                        delete baseChunkData['items'][item][source];
-                        if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                            delete baseChunkData['items'][item];
+                    !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
+                        delete baseChunkData['items'][itemName][source];
+                        if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                            delete baseChunkData['items'][itemName];
                         }
-                        delete outputs[item][source];
-                        if (Object.keys(outputs[item]).length === 0) {
-                            delete outputs[item];
+                        delete outputs[itemName][source];
+                        if (Object.keys(outputs[itemName]).length === 0) {
+                            delete outputs[itemName];
                         }
-                        if (!shouldDelete[item]) {
-                            shouldDelete[item] = {};
+                        if (!shouldDelete[itemName]) {
+                            shouldDelete[itemName] = {};
                         }
-                        shouldDelete[item][source] = true;
+                        shouldDelete[itemName][source] = true;
                     });
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                        dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                        delete dropRatesGlobal[monster][item];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                        dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                        delete dropRatesGlobal[monster][itemName];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                        dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                        delete dropTablesGlobal[monster][item];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                        dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                        delete dropTablesGlobal[monster][itemName];
                     }
                 } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                    if (!slayerTaskLockedItems[item]) {
-                        slayerTaskLockedItems[item] = {};
+                    if (!slayerTaskLockedItems[itemName]) {
+                        slayerTaskLockedItems[itemName] = {};
                     }
-                    slayerTaskLockedItems[item][monster.toLowerCase()] = true;
-                    !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
-                        delete baseChunkData['items'][item][source];
-                        if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                            delete baseChunkData['items'][item];
+                    slayerTaskLockedItems[itemName][monster.toLowerCase()] = true;
+                    !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
+                        delete baseChunkData['items'][itemName][source];
+                        if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                            delete baseChunkData['items'][itemName];
                         }
                     });
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                        dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                        delete dropRatesGlobal[monster][item];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                        dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                        delete dropRatesGlobal[monster][itemName];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                        dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                        delete dropTablesGlobal[monster][item];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                        dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                        delete dropTablesGlobal[monster][itemName];
                     }
                 } else if (asterisk.includes('^') && monster === '') {
-                    baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = combineJSONs(baseChunkData['items'][item + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][item]))));
-                    delete baseChunkData['items'][item];
-                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                            dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                            delete dropRatesGlobal[monster][item];
+                    baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = combineJSONs(baseChunkData['items'][itemName + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][itemName]))));
+                    delete baseChunkData['items'][itemName];
+                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                            dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                            delete dropRatesGlobal[monster][itemName];
                         }
                     });
-                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                            dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                            delete dropTablesGlobal[monster][item];
+                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                            dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                            delete dropTablesGlobal[monster][itemName];
                         }
                     });
                 } else if (!asterisk.includes('^')) {
-                    baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][item])));
-                    delete baseChunkData['items'][item];
+                    baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][itemName])));
+                    delete baseChunkData['items'][itemName];
                 }
-            } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+            } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
                 if (monster !== '' && monster.includes('-npc')) {
-                    if (!baseChunkData['items'].hasOwnProperty(item)) {
-                        baseChunkData['items'][item] = {};
+                    if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                        baseChunkData['items'][itemName] = {};
                     }
                     if (chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0])) {
-                        !!chunkInfo['drops'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                            if (chunkInfo['drops'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                        !!chunkInfo['drops'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                            if (chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                             }
                         });
                     } else if (!chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0]) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster.split('-npc')[0])) {
-                        !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                            if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                        !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                            if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                             }
                         });
                     }
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                        dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                        delete dropRatesGlobal[monster][item + asterisk];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                        dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                        delete dropRatesGlobal[monster][itemName + asterisk];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                        dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                        delete dropTablesGlobal[monster][item + asterisk];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                        dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                        delete dropTablesGlobal[monster][itemName + asterisk];
                     }
                 } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                    if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(item) && (((parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
-                        if (!baseChunkData['items'].hasOwnProperty(item)) {
-                            baseChunkData['items'][item] = {};
+                    if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(itemName) && (((parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
+                        if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                            baseChunkData['items'][itemName] = {};
                         }
                         if (chunkInfo['drops'].hasOwnProperty(monster)) {
-                            !!chunkInfo['drops'][monster][item] && Object.keys(chunkInfo['drops'][monster][item]).forEach((quantity) => {
-                                if (chunkInfo['drops'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                    baseChunkData['items'][item][monster] = 'primary-drop';
+                            !!chunkInfo['drops'][monster][itemName] && Object.keys(chunkInfo['drops'][monster][itemName]).forEach((quantity) => {
+                                if (chunkInfo['drops'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                    baseChunkData['items'][itemName][monster] = 'primary-drop';
                                 } else {
-                                    baseChunkData['items'][item][monster] = 'secondary-drop';
+                                    baseChunkData['items'][itemName][monster] = 'secondary-drop';
                                 }
                             });
                         } else if (!chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster)) {
-                            !!chunkInfo['skillItems']['Slayer'][monster][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][item]).forEach((quantity) => {
-                                if (chunkInfo['skillItems']['Slayer'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                    baseChunkData['items'][item][monster] = 'primary-drop';
+                            let isSlayerValid = !chunkInfo['slayerMonsters'].hasOwnProperty(monster) || (checkPrimaryMethod('Slayer', newValids, baseChunkData) && (!slayerLocked || chunkInfo['slayerMonsters'][monster] <= slayerLocked['level']) && (!maxSkill || !maxSkill.hasOwnProperty('Slayer') || chunkInfo['slayerMonsters'][monster] <= maxSkill['Slayer'])) || (passiveSkill && passiveSkill.hasOwnProperty('Slayer') && chunkInfo['slayerMonsters'][monster] <= passiveSkill['Slayer']);
+                            if (isSlayerValid) {
+                                let slayerTasks = Object.keys(chunkInfo['challenges']['Slayer']).filter((name) => chunkInfo['challenges']['Slayer'][name]['Output'] === monster);
+                                if (slayerTasks.length > 0 && (!newValids['Slayer'] || !newValids['Slayer'].hasOwnProperty(slayerTasks[0]))) {
+                                    isSlayerValid = false;
+                                }
+                            }
+                            isSlayerValid && !!chunkInfo['skillItems']['Slayer'][monster][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName]).forEach((quantity) => {
+                                if (chunkInfo['skillItems']['Slayer'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                    baseChunkData['items'][itemName][monster] = 'primary-drop';
                                 } else {
-                                    baseChunkData['items'][item][monster] = 'secondary-drop';
+                                    baseChunkData['items'][itemName][monster] = 'secondary-drop';
                                 }
                             });
                         }
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                            dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                            delete dropRatesGlobal[monster][item + asterisk];
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                            dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                            delete dropRatesGlobal[monster][itemName + asterisk];
                         }
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                            dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                            delete dropTablesGlobal[monster][item + asterisk];
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                            dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                            delete dropTablesGlobal[monster][itemName + asterisk];
                         }
                     }
                 } else if (asterisk.includes('^') && monster === '') {
-                    baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                    delete baseChunkData['items'][item + asterisk];
-                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                            dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                            delete dropRatesGlobal[monster][item + asterisk];
+                    baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                    delete baseChunkData['items'][itemName + asterisk];
+                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                            dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                            delete dropRatesGlobal[monster][itemName + asterisk];
                         }
                     });
-                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                            dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                            delete dropTablesGlobal[monster][item + asterisk];
+                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                            dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                            delete dropTablesGlobal[monster][itemName + asterisk];
                         }
                     });
                 } else if (!asterisk.includes('^')) {
-                    baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                    delete baseChunkData['items'][item + asterisk];
+                    baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                    delete baseChunkData['items'][itemName + asterisk];
                 }
             }
         });
@@ -2524,7 +2730,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                 'Agility': 'Giant squirrel',
                 'Farming': 'Tangleroot',
                 'Thieving': 'Rocky',
-                'Runecraft': 'Rift guardian'
+                'Runecraft': 'Rift guardian',
+                'Sailing': 'Soup'
             }
             Object.keys(skillingPets).forEach((skill) => {
                 if (checkPrimaryMethod(skill, newValids, baseChunkData) && !!newValids && newValids[skill] && Object.keys(newValids[skill]).filter(task => { return chunkInfo['challenges'][skill].hasOwnProperty(task) && !chunkInfo['challenges'][skill][task].hasOwnProperty('NoPet') && !chunkInfo['challenges'][skill][task].hasOwnProperty('Description') }).length > 0) {
@@ -2593,12 +2800,16 @@ let calcChallenges = function(chunks, baseChunkData) {
                                             }
                                         } else if (baseChunkData['items'][plus][source].split('-').length > 1 && [...skillNames, 'Nonskill', 'Quest', 'Diary', 'Extra'].includes(baseChunkData['items'][plus][source].split('-')[1])) {
                                             let lowestQuantityRate = 0;
-                                            !!chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]] && !!chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')] && chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus] && Object.keys(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus]).forEach((quantity) => {
-                                                if (!isNaN(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) && ((parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[1])) > lowestQuantityRate)) {
-                                                    lowestQuantityRate = parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[1]);
-                                                }
-                                            });
-                                            if ((lowestQuantityRate < lowestPlusRate) && (lowestQuantityRate !== 0)) {
+                                            if (!!chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]] && !!chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')]) {
+                                                chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus] && Object.keys(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus]).forEach((quantity) => {
+                                                    if (!isNaN(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) && ((parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[1])) > lowestQuantityRate)) {
+                                                        lowestQuantityRate = parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][plus][source].split('-')[1]][source.replaceAll(/\*/g, '')][plus][quantity].split('/')[1]);
+                                                    }
+                                                });
+                                            } else {
+                                                lowestQuantityRate = 1;
+                                            }
+                                            if ((lowestQuantityRate > lowestPlusRate) && (lowestQuantityRate !== 0)) {
                                                 lowestPlusRate = lowestQuantityRate;
                                             }
                                             if (baseChunkData['items'][plus][source].split('-').length > 1 && !!chunkInfo['challenges'][baseChunkData['items'][plus][source].split('-')[1]] && !!chunkInfo['challenges'][baseChunkData['items'][plus][source].split('-')[1]][source] && !!chunkInfo['challenges'][baseChunkData['items'][plus][source].split('-')[1]][source].hasOwnProperty('highestDropRate')) {
@@ -2611,7 +2822,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                                         }
                                     });
                                 });
-                                if ((lowestPlusRate > highestDropRate) && (lowestPlusRate !== 0)) {
+                                if ((lowestPlusRate < highestDropRate) && (lowestPlusRate !== 0)) {
                                     highestDropRate = lowestPlusRate;
                                 }
                             } else {
@@ -2623,11 +2834,17 @@ let calcChallenges = function(chunks, baseChunkData) {
                                         }
                                     } else if (baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-').length > 1 && [...skillNames, 'Nonskill', 'Quest', 'Diary', 'Extra'].includes(baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1])) {
                                         let lowestQuantityRate = 0;
-                                        !!chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]] && !!chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')] && chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')] && Object.keys(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')]).forEach((quantity) => {
-                                            if (!isNaN(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) && ((parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')][quantity].split('/')[1])) > lowestQuantityRate)) {
-                                                lowestQuantityRate = parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source.replaceAll(/\*/g, '')][item.replaceAll(/\*/g, '')][quantity].split('/')[1]);
+                                        if (!!chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source] && chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source].hasOwnProperty('Output')) {
+                                            if (!!chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]] && !!chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']]) {
+                                                chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')] && Object.keys(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')]).forEach((quantity) => {
+                                                    if (!isNaN(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) && ((parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')][quantity].split('/')[1])) > lowestQuantityRate)) {
+                                                        lowestQuantityRate = parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')][quantity].split('/')[0]) / parseFloat(chunkInfo['skillItems'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][chunkInfo['challenges'][baseChunkData['items'][item.replaceAll(/\*/g, '')][source].split('-')[1]][source]['Output']][item.replaceAll(/\*/g, '')][quantity].split('/')[1]);
+                                                    }
+                                                });
+                                            } else {
+                                                lowestQuantityRate = 1;
                                             }
-                                        });
+                                        }
                                         if ((lowestQuantityRate > itemDropRate) && (lowestQuantityRate !== 0)) {
                                             itemDropRate = lowestQuantityRate;
                                         }
@@ -2682,7 +2899,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                             }
                             if (!!dropTables[item] && ((item !== 'RareDropTable+' && item !== 'GemDropTable+') || rules['RDT'])) {
                                 Object.keys(dropTables[item]).forEach((tableItem) => {
-                                    if ((rules['Rare Drop'] || isNaN(parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[1])) || ((parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[1]) * parseFloat(dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[item][tableItem].split('@')[0].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
+                                    if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1])) || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) * parseFloat(dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[item][tableItem].split('@')[0].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
                                         (!backloggedSources['items'] || !backloggedSources['items'][tableItem])) {
                                         if (!outputs[tableItem]) {
                                             outputs[tableItem] = {};
@@ -2694,7 +2911,7 @@ let calcChallenges = function(chunks, baseChunkData) {
                                                     baseChunkData['shops'][challenge.replaceAll(/\~\|/g, '').replaceAll(/\|\~/g, '')] = {};
                                                 }
                                                 baseChunkData['shops'][challenge.replaceAll(/\~\|/g, '').replaceAll(/\|\~/g, '')][chunkInfo['challenges'][skill][challenge].hasOwnProperty('Chunks') ? chunkInfo['challenges'][skill][challenge]['Chunks'][0] : 'Nonskill'] = true;
-                                            } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (Object.keys(chunkInfo['skillItems'][skill][output][item])[0] === 'Always' && dropTables[item][tableItem].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[item][tableItem].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) && !chunkInfo['challenges'][skill][challenge]['Secondary']) {
+                                            } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' && dropTables[item][tableItem].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[item][tableItem].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) && !chunkInfo['challenges'][skill][challenge]['Secondary']) {
                                                 outputs[tableItem][challenge] = 'primary-' + chunkInfo['challenges'][skill][challenge]['Source'];
                                             } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop') {
                                                 outputs[tableItem][challenge] = 'secondary-' + chunkInfo['challenges'][skill][challenge]['Source'];
@@ -2713,13 +2930,29 @@ let calcChallenges = function(chunks, baseChunkData) {
                                                 if (!dropTablesGlobal[thievingExtra + output][tableItem]) {
                                                     dropTablesGlobal[thievingExtra + output][tableItem] = {};
                                                 }
-                                                dropTablesGlobal[thievingExtra + output][tableItem][dropTables[item][tableItem].split('@')[1]] = findFraction(parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', '')));
+                                                let droprate = parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                                dropTablesGlobal[thievingExtra + output][tableItem][dropTables[item][tableItem].split('@')[1]] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
                                             });
-                                        } else if ((Object.keys(chunkInfo['skillItems'][skill][output][item])[0] === 'Always' && dropTables[item][tableItem].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[item][tableItem].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(Object.keys(chunkInfo['skillItems'][skill][output][item])[0].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) {
+                                        } else if ((chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' && dropTables[item][tableItem].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[item][tableItem].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) {
                                             outputs[tableItem][challenge] = 'primary-' + skill;
                                         } else {
                                             outputs[tableItem][challenge] = 'secondary-' + skill;
                                         }
+                                        !!outputs[tableItem] && !!outputs[tableItem][challenge] && Object.keys(chunkInfo['skillItems'][skill][output][item]).forEach((quantityDrop) => {
+                                            let skillExtra = `-${skill}`;
+                                            if (!dropRatesGlobal[output + skillExtra]) {
+                                                dropRatesGlobal[output + skillExtra] = {};
+                                            }
+                                            let droprate = parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '') * dropTables[item][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1] * dropTables[item][tableItem].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                            dropRatesGlobal[output + skillExtra][tableItem] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
+                                            if (!dropTablesGlobal[output + skillExtra]) {
+                                                dropTablesGlobal[output + skillExtra] = {};
+                                            }
+                                            if (!dropTablesGlobal[output + skillExtra][tableItem]) {
+                                                dropTablesGlobal[output + skillExtra][tableItem] = {};
+                                            }
+                                            dropTablesGlobal[output + skillExtra][tableItem][dropTables[item][tableItem].split('@')[1]] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
+                                        });
                                     }
                                 });
                             } else {
@@ -2733,9 +2966,9 @@ let calcChallenges = function(chunks, baseChunkData) {
                                             baseChunkData['shops'][challenge.replaceAll(/\~\|/g, '').replaceAll(/\|\~/g, '')] = {};
                                         }
                                         baseChunkData['shops'][challenge.replaceAll(/\~\|/g, '').replaceAll(/\|\~/g, '')][chunkInfo['challenges'][skill][challenge].hasOwnProperty('Chunks') ? chunkInfo['challenges'][skill][challenge]['Chunks'][0] : 'Nonskill'] = true;
-                                    } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) > (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))))) && !chunkInfo['challenges'][skill][challenge]['Secondary']) {
+                                    } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || ((highestDropRate * parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) > (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))))) && !chunkInfo['challenges'][skill][challenge]['Secondary']) {
                                         outputs[item][challenge] = 'primary-' + chunkInfo['challenges'][skill][challenge]['Source'];
-                                    } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/').length < 2 || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) <= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                    } else if (chunkInfo['challenges'][skill][challenge]['Source'] !== 'shop' && (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/').length < 2 || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))))) {
                                         outputs[item][challenge] = 'secondary-' + chunkInfo['challenges'][skill][challenge]['Source'];
                                     } else {
                                         delete outputs[item];
@@ -2752,17 +2985,33 @@ let calcChallenges = function(chunks, baseChunkData) {
                                         if (!dropTablesGlobal[thievingExtra + output][item]) {
                                             dropTablesGlobal[thievingExtra + output][item] = {};
                                         }
-                                        dropTablesGlobal[thievingExtra + output][item][quantityDrop] = findFraction(parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1]));
+                                        let droprate = parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1]);
+                                        dropTablesGlobal[thievingExtra + output][item][quantityDrop] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
                                     });
-                                } else if ((chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) > (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))))) && !chunkInfo['challenges'][skill][challenge]['Secondary'] && !chunkInfo['challenges'][skill][challenge]['ForcedSecondary']) {
-                                    if (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || (highestDropRate * (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]))) > (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) {
+                                } else if (chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(rareDropNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))))) {
+                                    if ((chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].replaceAll('/', '').replaceAll('@', ''))) || (highestDropRate * (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]))) > (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) && !chunkInfo['challenges'][skill][challenge]['Secondary'] && !chunkInfo['challenges'][skill][challenge]['ForcedSecondary']) {
                                         outputs[item][challenge] = 'primary-' + skill;
                                     } else {
                                         outputs[item][challenge] = 'secondary-' + skill;
                                     }
-                                } else if (((chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/').length < 2 || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) <= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))))) || chunkInfo['challenges'][skill][challenge]['ForcedSecondary']) && (isNaN(parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1])) || (highestDropRate * (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))) {
+                                } else if (((chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/').length < 2 || ((parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]) <= (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))))) || chunkInfo['challenges'][skill][challenge]['ForcedSecondary']) && (isNaN(parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1])) || (highestDropRate * (parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][Object.keys(chunkInfo['skillItems'][skill][output][item])[0]].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))) {
                                     outputs[item][challenge] = 'secondary-' + skill;
                                 }
+                                !!outputs[item] && !!outputs[item][challenge] && Object.keys(chunkInfo['skillItems'][skill][output][item]).forEach((quantityDrop) => {
+                                    let skillExtra = `-${skill}`;
+                                    if (!dropRatesGlobal[output + skillExtra]) {
+                                        dropRatesGlobal[output + skillExtra] = {};
+                                    }
+                                    let droprate = parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems'][skill][output][item][quantityDrop].split('/')[1]);
+                                    dropRatesGlobal[output + skillExtra][item] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
+                                    if (!dropTablesGlobal[output + skillExtra]) {
+                                        dropTablesGlobal[output + skillExtra] = {};
+                                    }
+                                    if (!dropTablesGlobal[output + skillExtra][item]) {
+                                        dropTablesGlobal[output + skillExtra][item] = {};
+                                    }
+                                    dropTablesGlobal[output + skillExtra][item][quantityDrop] = isNaN(droprate) ? chunkInfo['skillItems'][skill][output][item][quantityDrop] : findFraction(droprate);
+                                });
                             }
                         });
                         if (!chunkInfo['skillItems'][skill] || !chunkInfo['skillItems'][skill][output]) {
@@ -2790,9 +3039,9 @@ let calcChallenges = function(chunks, baseChunkData) {
                             outputObjects[outputObject] = {};
                         }
                         if (!chunkInfo['challenges'][skill][challenge]['Secondary']) {
-                            outputObjects[outputObject][challenge] = true;
+                            outputObjects[outputObject][challenge] = 'primary-' + skill;
                         } else {
-                            outputObjects[outputObject]['Secondary-' + challenge] = true;
+                            outputObjects[outputObject][challenge] = 'secondary-' + skill;
                         }
                     }
                 }
@@ -2848,150 +3097,158 @@ let calcChallenges = function(chunks, baseChunkData) {
         !!chunkInfo && !!chunkInfo['taskUnlocks'] && !!chunkInfo['taskUnlocks']['Items'] && Object.keys(chunkInfo['taskUnlocks']['Items']).forEach((item) => {
             let tempValid = !(newValids && !(chunkInfo['taskUnlocks']['Items'][item].filter((task) => { return newValids[Object.values(task)[0]] && newValids[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && (!backlog[Object.values(task)[0]] || (!backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0]) && !backlog[Object.values(task)[0]].hasOwnProperty(Object.keys(task)[0].replaceAll('#', '/')))) }).length === chunkInfo['taskUnlocks']['Items'][item].length));
             let monster = '';
+            let itemName = item;
             let asterisk = '*';
             if (item.includes('^')) {
                 asterisk += '^';
                 monster = item.split('^')[1];
-                item = item.split('^')[0];
+                itemName = item.split('^')[0];
                 monster === '' && (asterisk += '^');
             }
-            if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+            if (!tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
                 if (monster !== '' && monster.includes('-npc')) {
-                    !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
-                        delete baseChunkData['items'][item][source];
-                        if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                            delete baseChunkData['items'][item];
+                    !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source.toLowerCase().includes(monster.split('-npc')[0].toLowerCase())) }).forEach((source) => {
+                        delete baseChunkData['items'][itemName][source];
+                        if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                            delete baseChunkData['items'][itemName];
                         }
-                        delete outputs[item][source];
-                        if (Object.keys(outputs[item]).length === 0) {
-                            delete outputs[item];
+                        delete outputs[itemName][source];
+                        if (Object.keys(outputs[itemName]).length === 0) {
+                            delete outputs[itemName];
                         }
                     });
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                        dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                        delete dropRatesGlobal[monster][item];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                        dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                        delete dropRatesGlobal[monster][itemName];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                        dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                        delete dropTablesGlobal[monster][item];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                        dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                        delete dropTablesGlobal[monster][itemName];
                     }
                 } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                    if (!slayerTaskLockedItems[item]) {
-                        slayerTaskLockedItems[item] = {};
+                    if (!slayerTaskLockedItems[itemName]) {
+                        slayerTaskLockedItems[itemName] = {};
                     }
-                    slayerTaskLockedItems[item][monster.toLowerCase()] = true;
-                    !!baseChunkData['items'][item] && Object.keys(baseChunkData['items'][item]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
-                        delete baseChunkData['items'][item][source];
-                        if (Object.keys(baseChunkData['items'][item]).length === 0) {
-                            delete baseChunkData['items'][item];
+                    slayerTaskLockedItems[itemName][monster.toLowerCase()] = true;
+                    !!baseChunkData['items'][itemName] && Object.keys(baseChunkData['items'][itemName]).filter(source => { return (source === monster) || (source.toLowerCase().includes(monster.toLowerCase()) && source.includes('Slay')) }).forEach((source) => {
+                        delete baseChunkData['items'][itemName][source];
+                        if (Object.keys(baseChunkData['items'][itemName]).length === 0) {
+                            delete baseChunkData['items'][itemName];
                         }
                     });
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                        dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                        delete dropRatesGlobal[monster][item];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                        dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                        delete dropRatesGlobal[monster][itemName];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                        dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                        delete dropTablesGlobal[monster][item];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                        dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                        delete dropTablesGlobal[monster][itemName];
                     }
                 } else if (asterisk.includes('^') && monster === '') {
-                    baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = combineJSONs(baseChunkData['items'][item + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][item]))));
-                    delete baseChunkData['items'][item];
-                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item]) {
-                            dropRatesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item]));
-                            delete dropRatesGlobal[monster][item];
+                    baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = combineJSONs(baseChunkData['items'][itemName + asterisk], JSON.parse(JSON.stringify(baseChunkData['items'][itemName]))));
+                    delete baseChunkData['items'][itemName];
+                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName]) {
+                            dropRatesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName]));
+                            delete dropRatesGlobal[monster][itemName];
                         }
                     });
-                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item) }).forEach((monster) => {
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item]) {
-                            dropTablesGlobal[monster][item + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item]));
-                            delete dropTablesGlobal[monster][item];
+                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName) }).forEach((monster) => {
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName]) {
+                            dropTablesGlobal[monster][itemName + asterisk] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName]));
+                            delete dropTablesGlobal[monster][itemName];
                         }
                     });
                 } else if (!asterisk.includes('^')) {
-                    baseChunkData['items'][item] && (baseChunkData['items'][item + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][item])));
-                    delete baseChunkData['items'][item];
+                    baseChunkData['items'][itemName] && (baseChunkData['items'][itemName + asterisk] = JSON.parse(JSON.stringify(baseChunkData['items'][itemName])));
+                    delete baseChunkData['items'][itemName];
                 }
-            } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(item + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
+            } else if (tempValid && ((!!baseChunkData['items'] && baseChunkData['items'].hasOwnProperty(itemName + asterisk)) || (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) || (monster === '' && asterisk.includes('^')))) {
                 if (monster !== '' && monster.includes('-npc')) {
-                    if (!baseChunkData['items'].hasOwnProperty(item)) {
-                        baseChunkData['items'][item] = {};
+                    if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                        baseChunkData['items'][itemName] = {};
                     }
                     if (chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0])) {
-                        !!chunkInfo['drops'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                            if (chunkInfo['drops'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                        !!chunkInfo['drops'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['drops'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                            if (chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                             }
                         });
                     } else if (!chunkInfo['drops'].hasOwnProperty(monster.split('-npc')[0]) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster.split('-npc')[0])) {
-                        !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item]).forEach((quantity) => {
-                            if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'primary-drop';
+                        !!chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName]).forEach((quantity) => {
+                            if (chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster.split('-npc')[0]][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'primary-drop';
                             } else {
-                                baseChunkData['items'][item][monster.split('-npc')[0]] = 'secondary-drop';
+                                baseChunkData['items'][itemName][monster.split('-npc')[0]] = 'secondary-drop';
                             }
                         });
                     }
-                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                        dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                        delete dropRatesGlobal[monster][item + asterisk];
+                    if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                        dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                        delete dropRatesGlobal[monster][itemName + asterisk];
                     }
-                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                        dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                        delete dropTablesGlobal[monster][item + asterisk];
+                    if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                        dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                        delete dropTablesGlobal[monster][itemName + asterisk];
                     }
                 } else if (monster !== '' && baseChunkData['monsters'].hasOwnProperty(monster)) {
-                    if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(item) && (((parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][item][Object.keys(chunkInfo['drops'][monster][item])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][item][Object.keys(chunkInfo['skillItems']['Slayer'][monster][item])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
-                        if (!baseChunkData['items'].hasOwnProperty(item)) {
-                            baseChunkData['items'][item] = {};
+                    if ((chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['drops'][monster].hasOwnProperty(itemName) && (((parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['drops'][monster][itemName][Object.keys(chunkInfo['drops'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', '')))) || (chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster) && (((parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) || isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName])[0]].replaceAll('/', '').replaceAll('@', ''))))) {
+                        if (!baseChunkData['items'].hasOwnProperty(itemName)) {
+                            baseChunkData['items'][itemName] = {};
                         }
                         if (chunkInfo['drops'].hasOwnProperty(monster)) {
-                            !!chunkInfo['drops'][monster][item] && Object.keys(chunkInfo['drops'][monster][item]).forEach((quantity) => {
-                                if (chunkInfo['drops'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                    baseChunkData['items'][item][monster] = 'primary-drop';
+                            !!chunkInfo['drops'][monster][itemName] && Object.keys(chunkInfo['drops'][monster][itemName]).forEach((quantity) => {
+                                if (chunkInfo['drops'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                    baseChunkData['items'][itemName][monster] = 'primary-drop';
                                 } else {
-                                    baseChunkData['items'][item][monster] = 'secondary-drop';
+                                    baseChunkData['items'][itemName][monster] = 'secondary-drop';
                                 }
                             });
                         } else if (!chunkInfo['drops'].hasOwnProperty(monster) && chunkInfo['skillItems']['Slayer'].hasOwnProperty(monster)) {
-                            !!chunkInfo['skillItems']['Slayer'][monster][item] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][item]).forEach((quantity) => {
-                                if (chunkInfo['skillItems']['Slayer'][monster][item][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][item][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][item][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
-                                    baseChunkData['items'][item][monster] = 'primary-drop';
+                            let isSlayerValid = !chunkInfo['slayerMonsters'].hasOwnProperty(monster) || (checkPrimaryMethod('Slayer', newValids, baseChunkData) && (!slayerLocked || chunkInfo['slayerMonsters'][monster] <= slayerLocked['level']) && (!maxSkill || !maxSkill.hasOwnProperty('Slayer') || chunkInfo['slayerMonsters'][monster] <= maxSkill['Slayer'])) || (passiveSkill && passiveSkill.hasOwnProperty('Slayer') && chunkInfo['slayerMonsters'][monster] <= passiveSkill['Slayer']);
+                            if (isSlayerValid) {
+                                let slayerTasks = Object.keys(chunkInfo['challenges']['Slayer']).filter((name) => chunkInfo['challenges']['Slayer'][name]['Output'] === monster);
+                                if (slayerTasks.length > 0 && (!newValids['Slayer'] || !newValids['Slayer'].hasOwnProperty(slayerTasks[0]))) {
+                                    isSlayerValid = false;
+                                }
+                            }
+                            isSlayerValid && !!chunkInfo['skillItems']['Slayer'][monster][itemName] && Object.keys(chunkInfo['skillItems']['Slayer'][monster][itemName]).forEach((quantity) => {
+                                if (chunkInfo['skillItems']['Slayer'][monster][itemName][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Slayer'][monster][itemName][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
+                                    baseChunkData['items'][itemName][monster] = 'primary-drop';
                                 } else {
-                                    baseChunkData['items'][item][monster] = 'secondary-drop';
+                                    baseChunkData['items'][itemName][monster] = 'secondary-drop';
                                 }
                             });
                         }
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                            dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                            delete dropRatesGlobal[monster][item + asterisk];
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                            dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                            delete dropRatesGlobal[monster][itemName + asterisk];
                         }
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                            dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                            delete dropTablesGlobal[monster][item + asterisk];
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                            dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                            delete dropTablesGlobal[monster][itemName + asterisk];
                         }
                     }
                 } else if (asterisk.includes('^') && monster === '') {
-                    baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                    delete baseChunkData['items'][item + asterisk];
-                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][item + asterisk]) {
-                            dropRatesGlobal[monster][item] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][item + asterisk]));
-                            delete dropRatesGlobal[monster][item + asterisk];
+                    baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                    delete baseChunkData['items'][itemName + asterisk];
+                    !!dropRatesGlobal && Object.keys(dropRatesGlobal).filter(monster => { return dropRatesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                        if (!!dropRatesGlobal[monster] && !!dropRatesGlobal[monster][itemName + asterisk]) {
+                            dropRatesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropRatesGlobal[monster][itemName + asterisk]));
+                            delete dropRatesGlobal[monster][itemName + asterisk];
                         }
                     });
-                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(item + asterisk) }).forEach((monster) => {
-                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item + asterisk]) {
-                            dropTablesGlobal[monster][item] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][item + asterisk]));
-                            delete dropTablesGlobal[monster][item + asterisk];
+                    !!dropTablesGlobal && Object.keys(dropTablesGlobal).filter(monster => { return dropTablesGlobal[monster].hasOwnProperty(itemName + asterisk) }).forEach((monster) => {
+                        if (!!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][itemName + asterisk]) {
+                            dropTablesGlobal[monster][itemName] = JSON.parse(JSON.stringify(dropTablesGlobal[monster][itemName + asterisk]));
+                            delete dropTablesGlobal[monster][itemName + asterisk];
                         }
                     });
                 } else if (!asterisk.includes('^')) {
-                    baseChunkData['items'][item + asterisk] && (baseChunkData['items'][item] = combineJSONs(baseChunkData['items'][item], JSON.parse(JSON.stringify(baseChunkData['items'][item + asterisk]))));
-                    delete baseChunkData['items'][item + asterisk];
+                    baseChunkData['items'][itemName + asterisk] && (baseChunkData['items'][itemName] = combineJSONs(baseChunkData['items'][itemName], JSON.parse(JSON.stringify(baseChunkData['items'][itemName + asterisk]))));
+                    delete baseChunkData['items'][itemName + asterisk];
                 }
             }
         });
@@ -3037,7 +3294,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                             'Tasks': {
                                 ...chunkInfo['challenges'][subSkill][name]['Tasks'],
                                 [name + '--' + skill]: skill
-                            }
+                            },
+                            "Primary": chunkInfo['challenges'][subSkill][name]['NotOtherskillPrimary'] ? false : chunkInfo['challenges'][subSkill][name]['Primary']
                         }
                         chunkInfo['challenges'][skill][name] = {
                             ...chunkInfo['challenges'][skill][name],
@@ -3052,7 +3310,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                             'Level': chunkInfo['challenges'][skill][name]['Skills'][subSkill],
                             'Tasks': {
                                 [name + '--' + skill]: skill
-                            }
+                            },
+                            "Primary": chunkInfo['challenges'][skill][name]['NotOtherskillPrimary'] ? false : chunkInfo['challenges'][skill][name]['Primary']
                         }
                         chunkInfo['challenges'][skill][name] = {
                             ...chunkInfo['challenges'][skill][name],
@@ -3070,7 +3329,8 @@ let calcChallenges = function(chunks, baseChunkData) {
                             'Tasks': {
                                 ...chunkInfo['challenges'][skill][name]['Tasks'],
                                 [name + '--' + subSkill]: subSkill
-                            }
+                            },
+                            "Primary": chunkInfo['challenges'][skill][name]['NotOtherskillPrimary'] ? false : chunkInfo['challenges'][skill][name]['Primary']
                         }
                         if (chunkInfo['challenges'][subSkill][name].hasOwnProperty('SkillsBoost') && chunkInfo['challenges'][subSkill][name]['SkillsBoost'].hasOwnProperty(subSkill)) {
                             chunkInfo['challenges'][subSkill][name] = {
@@ -3183,11 +3443,11 @@ let calcChallenges = function(chunks, baseChunkData) {
             if (skillNames.includes(skill) && skill !== 'Combat') {
                 tempPrimarySkill = checkPrimaryMethod(skill, newValids, baseChunkData);
                 if (skill === 'Slayer' && !!slayerLocked) {
-                    possibleSkillTotal += slayerLocked['level'];
+                    possibleSkillTotal += parseInt(slayerLocked['level']);
                 } else if (tempPrimarySkill) {
                     possibleSkillTotal += 99;
                 } else if (!!passiveSkill && passiveSkill.hasOwnProperty(skill)) {
-                    possibleSkillTotal += passiveSkill[skill] === 0 ? 1 : passiveSkill[skill];
+                    possibleSkillTotal += parseInt(passiveSkill[skill]) === 0 ? 1 : parseInt(passiveSkill[skill]);
                 } else if (skill === 'Hitpoints') {
                     possibleSkillTotal += 10;
                 } else {
@@ -3195,16 +3455,31 @@ let calcChallenges = function(chunks, baseChunkData) {
                 }
             }
         });
-        clueTasksPossible = {
-            'beginner': true,
-            'easy': true,
-            'medium': true,
-            'hard': true,
-            'elite': true,
-            'master': true
+        let tempClueTasksPossible = {
+            'beginner': 0,
+            'easy': 0,
+            'medium': 0,
+            'hard': 0,
+            'elite': 0,
+            'master': 0
         };
-        !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter((task) => { return !!chunkInfo['challenges']['Nonskill'][task] && chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('ClueTier') && !newValids.hasOwnProperty('Nonskill') || !newValids['Nonskill'].hasOwnProperty(task) }).forEach((task) => {
-            clueTasksPossible[chunkInfo['challenges']['Nonskill'][task]['ClueTier']] = false;
+        let tempClueTasksNotPossible = {
+            'beginner': 0,
+            'easy': 0,
+            'medium': 0,
+            'hard': 0,
+            'elite': 0,
+            'master': 0
+        };
+        !!chunkInfo['challenges']['Nonskill'] && Object.keys(chunkInfo['challenges']['Nonskill']).filter((task) => { return !!chunkInfo['challenges']['Nonskill'][task] && chunkInfo['challenges']['Nonskill'][task].hasOwnProperty('ClueTier') }).forEach((task) => {
+            if (!newValids.hasOwnProperty('Nonskill') || !newValids['Nonskill'].hasOwnProperty(task)) {
+                tempClueTasksNotPossible[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
+            } else {
+                tempClueTasksPossible[chunkInfo['challenges']['Nonskill'][task]['ClueTier']]++;
+            }
+        });
+        Object.keys(tempClueTasksPossible).forEach((tier) => {
+            clueTasksPossible[tier] = (tempClueTasksPossible[tier] / (tempClueTasksPossible[tier] + tempClueTasksNotPossible[tier])) * 100;
         });
         !!baseChunkData && !!baseChunkData['items'] && Object.keys(baseChunkData['items']).filter(item => { return Object.keys(baseChunkData['items'][item]).length === 0 }).forEach((item) => {
             delete baseChunkData['items'][item];
@@ -3275,6 +3550,17 @@ let onlyShop = function(sources) {
     return allShop;
 }
 
+// Checks if any source of an item is in AllowedSources list
+let hasAllowedSource = function(sources, allowedSources) {
+    let allowedSource = !allowedSources || allowedSources.length === 0 || Object.keys(sources).filter((source) => { return allowedSources.includes(source) }).length > 0;
+    return allowedSource;
+}
+
+// Checks if chunkId string contains a section indicator
+let containsSections = function(chunkStr) {
+    return (chunkStr.includes('-') && !isNaN(chunkStr.split('-')[0]) && (!isNaN(chunkStr.split('-')[1]) || (chunkStr.split('-')[1].includes('W') && !isNaN(chunkStr.split('-')[1].split('W')[1]))));
+}
+
 // Does the work to calculate all the possible challenges
 let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
     let items = {...baseChunkData['items']};
@@ -3286,6 +3572,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
     extraOutputItems = {};
     multiTasks = {};
     craftedBisOverride = {};
+    craftedBisOverrideLinking = {};
     rules['Multi Step Processing'] && Object.keys(oldTempItemSkill).filter(skill => checkPrimaryMethod(skill, globalValids, baseChunkData)).forEach((skill) => {
         !!oldTempItemSkill[skill] && Object.keys(oldTempItemSkill[skill]).forEach((item) => {
             !!oldTempItemSkill[skill][item] && oldTempItemSkill[skill][item].filter(task => !!chunkInfo['challenges'][skill][task] && chunkInfo['challenges'][skill][task].hasOwnProperty('Output') && (!items.hasOwnProperty(chunkInfo['challenges'][skill][task]['Output']) || !items[chunkInfo['challenges'][skill][task]['Output']].hasOwnProperty(task))).forEach((task) => {
@@ -3334,7 +3621,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
             'Label': 'Skillcapes',
             'NPCs': ['Mac'],
             'Output': 'Max cape',
-            'TotalLevelNeeded': 2277,
+            'TotalLevelNeeded': 2376,
             'Permanent': false
         }
     }
@@ -3409,11 +3696,16 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
             chunkInfo['challenges'][skill][name]['ChunksDetails'] = [];
             chunkInfo['challenges'][skill][name]['Skill RequirementsDetails'] = [];
             chunkInfo['challenges'][skill][name]['Skill Requirements'] = [];
+            chunkInfo['challenges'][skill][name]['Task RequirementsDetails'] = [];
 
             
             if (chunkInfo['challenges'][skill][name].hasOwnProperty('Skills')) {
                 chunkInfo['challenges'][skill][name]['Skill Requirements'].push(...Object.keys(chunkInfo['challenges'][skill][name]['Skills']).map((key) => chunkInfo['challenges'][skill][name]['Skills'][key] + ' ' + key));
-                chunkInfo['challenges'][skill][name]['Skill RequirementsDetails'].push(...Object.keys(chunkInfo['challenges'][skill][name]['Skills']).map((key) => chunkInfo['challenges'][skill][name]['Skills'][key] + ' ' + key))
+                chunkInfo['challenges'][skill][name]['Skill RequirementsDetails'].push(...Object.keys(chunkInfo['challenges'][skill][name]['Skills']).map((key) => chunkInfo['challenges'][skill][name]['Skills'][key] + ' ' + key));
+            }
+
+            if (chunkInfo['challenges'][skill][name].hasOwnProperty('Tasks')) {
+                chunkInfo['challenges'][skill][name]['Task RequirementsDetails'].push(...Object.keys(chunkInfo['challenges'][skill][name]['Tasks']).filter((key) => key.split('--')[0] !== name && !key.includes('[+]') && chunkInfo['challenges'][skill][name]['Tasks'][key] !== 'Nonskill' && (chunkInfo['challenges'][skill][name]['Tasks'][key] !== 'Diary' || skill !== 'Diary')).map((key) => key + '||' + chunkInfo['challenges'][skill][name]['Tasks'][key]));
             }
 
             delete chunkInfo['challenges'][skill][name]['NeverShow'];
@@ -3496,7 +3788,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     return true;
                 }
                 if (rule === 'Collection Log Clues' && chunkInfo['challenges'][skill][name]['Category'].includes('Collection Log Clues') && chunkInfo['challenges'][skill][name].hasOwnProperty('ClueRewardTier') && rules[rule]) {
-                    if (!clueTasksPossible.hasOwnProperty(chunkInfo['challenges'][skill][name]['ClueRewardTier']) || !clueTasksPossible[chunkInfo['challenges'][skill][name]['ClueRewardTier']]) {
+                    if (!clueTasksPossible.hasOwnProperty(chunkInfo['challenges'][skill][name]['ClueRewardTier']) || (clueTasksPossible[chunkInfo['challenges'][skill][name]['ClueRewardTier']] < clueCompleteNum)) {
                         validChallenge = false;
                         wrongThings.push('Collection Log Clues');
                         nonValids[name] = wrongThings;
@@ -3508,6 +3800,9 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     wrongThings.push('Shortcut');
                     nonValids[name] = wrongThings;
                     return true;*/
+                    chunkInfo['challenges'][skill][name]['NeverShow'] = true;
+                }
+                if (rule === 'Combat and Teleport Spells' && chunkInfo['challenges'][skill][name]['Category'].includes('Combat and Teleport Spells Task') && !rules[rule] && chunkInfo['challenges'][skill][name]['Level'] > 1) {
                     chunkInfo['challenges'][skill][name]['NeverShow'] = true;
                 }
                 if (rule === 'InsidePOH' && chunkInfo['challenges'][skill][name]['Category'].includes('InsidePOH Primary') && !rules[rule] && chunkInfo['challenges'][skill][name]['Level'] > 1) {
@@ -3539,26 +3834,26 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
             if (!doneTempSkillItems && chunkInfo['challenges'][skill][name].hasOwnProperty('Description')) {
                 Object.keys(tempItemSkill[skill]).forEach((item) => {
                     if (rules["Highest Level"]) {
-                        !!items[item] && tempItemSkill[skill][item].forEach((name) => {
-                            valids[skill][name] = chunkInfo['challenges'][skill][name]['Level'];
+                        !!items[item] && tempItemSkill[skill][item].filter((name2) => !chunkInfo['challenges'][skill][name2]['NeverShow']).forEach((name2) => {
+                            valids[skill][name2] = chunkInfo['challenges'][skill][name2]['Level'];
                         });
                     } else {
                         let lowestItem;
                         let lowestName;
-                        !!items[item] && tempItemSkill[skill][item].forEach((name) => {
-                            let challenge = chunkInfo['challenges'][skill][name];
+                        !!items[item] && tempItemSkill[skill][item].filter((name2) => !chunkInfo['challenges'][skill][name2]['NeverShow']).forEach((name2) => {
+                            let challenge = chunkInfo['challenges'][skill][name2];
                             if (!!challenge && !!challenge['Output']) {
                                 if (!extraOutputItems[skill]) {
                                     extraOutputItems[skill] = {};
                                 }
-                                extraOutputItems[skill][name] = challenge['Output'];
+                                extraOutputItems[skill][name2] = challenge['Output'];
                             }
                             if (!lowestItem || lowestItem['Level'] > challenge['Level']) {
                                 lowestItem = challenge;
-                                lowestName = name;
+                                lowestName = name2;
                             } else if (lowestItem['Level'] === challenge['Level'] && ((!!challenge['Priority'] && (challenge['Priority'] < lowestItem['Priority'])) || !lowestItem['Priority'])) {
                                 lowestItem = challenge;
-                                lowestName = name;
+                                lowestName = name2;
                             }
                         });
                         !!lowestName && (valids[skill][lowestName] = chunkInfo['challenges'][skill][lowestName]['Level']);
@@ -3604,7 +3899,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     }
                 } else {
                     let tempValid = false;
-                    if ((chunkId.includes('-') && !isNaN(chunkId.split('-')[1]) ? chunks.hasOwnProperty(chunkId.split('-')[0]) : chunks.hasOwnProperty(chunkId)) && (!chunkId.includes('-') || isNaN(chunkId.split('-')[1]) || (chunkInfo['chunks'][chunkId.split('-')[0]].hasOwnProperty('Sections') && unlockedSections.hasOwnProperty(chunkId.split('-')[0]) && unlockedSections[chunkId.split('-')[0]].hasOwnProperty(chunkId.split('-')[1])))) {
+                    if ((containsSections(chunkId) ? chunks.hasOwnProperty(chunkId.split('-')[0]) : chunks.hasOwnProperty(chunkId)) && (!containsSections(chunkId) || (chunkInfo['chunks'][chunkId.split('-')[0]].hasOwnProperty('Sections') && unlockedSections.hasOwnProperty(chunkId.split('-')[0]) && unlockedSections[chunkId.split('-')[0]].hasOwnProperty(chunkId.split('-')[1])))) {
                         tempValid = true;
                     }
                     if (!tempValid) {
@@ -3643,7 +3938,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                             if (items[plus + '*'] && !combatSkills.includes(skill)) {
                                 plusAdjusted += '*';
                             }
-                            if (!!items[plusAdjusted] && (!chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][name]['NonShop'] || !onlyShop(items[plusAdjusted]))) {
+                            if (!!items[plusAdjusted] && (!chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][name]['NonShop'] || !onlyShop(items[plusAdjusted])) && hasAllowedSource(items[plusAdjusted], chunkInfo['challenges'][skill][name]['AllowedSources'])) {
                                 tempValid = true;
                                 xResults++;
                                 xItem.includes('*') && Object.keys(items[plusAdjusted]).some(source => {
@@ -3700,8 +3995,8 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                         let tempTempValid = false;
                         let multiValid = false;
                         let toolLevelValid = false;
-                        itemsPlus[item.replaceAll(/\*/g, '')].filter((plus) => { return (!!items[plus] || (items[plus + '*'] && !combatSkills.includes(skill))) && (!chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][name]['NonShop'] || !onlyShop(items[plus])) }).forEach((plus) => {
-                            if (!toolLevelValid && ((item === 'Axe[+]' && skill === 'Woodcutting') || (item === 'Pickaxe[+]' && skill === 'Mining')) && !!chunkInfo['toolLevels'] && chunkInfo['toolLevels'].hasOwnProperty(item) && chunkInfo['toolLevels'][item].hasOwnProperty(plus) && chunkInfo['toolLevels'][item][plus] > chunkInfo['challenges'][skill][name]['Level'] && (!passiveSkill || !passiveSkill.hasOwnProperty(skill) || passiveSkill[skill] < chunkInfo['toolLevels'][item][plus])) {
+                        itemsPlus[item.replaceAll(/\*/g, '')].filter((plus) => { return (!!items[plus] || (items[plus + '*'] && !combatSkills.includes(skill))) && (!chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') || !chunkInfo['challenges'][skill][name]['NonShop'] || !onlyShop(items[plus])) && hasAllowedSource(items[plus], chunkInfo['challenges'][skill][name]['AllowedSources']) }).forEach((plus) => {
+                            if (!toolLevelValid && ((item === 'Axe[+]' && skill === 'Woodcutting') || (item === 'Pickaxe[+]' && skill === 'Mining')) && !!chunkInfo['toolLevels'] && chunkInfo['toolLevels'].hasOwnProperty(item) && chunkInfo['toolLevels'][item].hasOwnProperty(plus) && chunkInfo['toolLevels'][item][plus] > chunkInfo['challenges'][skill][name]['Level'] && !checkPrimaryMethod(skill, valids, baseChunkData) && (!passiveSkill || !passiveSkill.hasOwnProperty(skill) || passiveSkill[skill] < chunkInfo['toolLevels'][item][plus])) {
                                 if (!toolLevelChallenges[skill]) {
                                     toolLevelChallenges[skill] = {};
                                 }
@@ -3769,7 +4064,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                         return true;
                     }
                 } else {
-                    if ((!items[item.replaceAll(/\*/g, '')] && (!items[item.replaceAll(/\*/g, '') + '*'] || combatSkills.includes(skill))) || (chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') && chunkInfo['challenges'][skill][name]['NonShop'] && onlyShop(items[item.replaceAll(/\*/g, '')]))) {
+                    if ((!items[item.replaceAll(/\*/g, '')] && (!items[item.replaceAll(/\*/g, '') + '*'] || combatSkills.includes(skill))) || (chunkInfo['challenges'][skill][name].hasOwnProperty('NonShop') && chunkInfo['challenges'][skill][name]['NonShop'] && onlyShop(items[item.replaceAll(/\*/g, '')])) || !hasAllowedSource(items[item.replaceAll(/\*/g, '')], chunkInfo['challenges'][skill][name]['AllowedSources'])) {
                         validChallenge = false;
                         wrongThings.push(item);
                         nonValids[name] = wrongThings;
@@ -4240,7 +4535,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                                         if (!nonskill.hasOwnProperty('Nonskill') || !nonskill['Nonskill'].hasOwnProperty(source)) {
                                             tempValidHard = true;
                                         }
-                                    } else if (!items[item.replaceAll(/\*/g, '')][source].includes('-Farming') || rules['Farming Primary']) {
+                                    } else if ((!items[item.replaceAll(/\*/g, '')][source].includes('-Farming') || rules['Farming Primary']) && !chunkInfo['challenges'][skill][name]['Not Processing']) {
                                         tempMultiStepSkill[skill][name] = true;
                                     }
                                 });
@@ -4311,7 +4606,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                         });
                     }
                 });
-                !!items[item] && tempItemSkill[skill][item].forEach((name) => {
+                !!items[item] && tempItemSkill[skill][item].filter((name) => !chunkInfo['challenges'][skill][name]['NeverShow']).forEach((name) => {
                     let challenge = chunkInfo['challenges'][skill][name];
                     let tempLevel = challenge['Level'];
                     if (rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(skill) && !chunkInfo['challenges'][skill][name].hasOwnProperty('NoBoost')) {
@@ -4319,20 +4614,22 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                         let ownsCrystalSaw = false;
                         Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                             if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                if (boost !== 'Crystal saw') {
-                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                        let possibleBoost = Math.floor(chunkInfo['challenges'][skill][name]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        possibleBoost = Math.floor((chunkInfo['challenges'][skill][name]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        if (possibleBoost > bestBoost) {
-                                            bestBoost = possibleBoost;
+                                if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(name) || !chunkInfo['codeItems']['boostTaskBans'][skill][name].includes(boost)) {
+                                    if (boost !== 'Crystal saw') {
+                                        if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                            let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                            let possibleBoost = Math.floor(chunkInfo['challenges'][skill][name]['Level'] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            possibleBoost = Math.floor((chunkInfo['challenges'][skill][name]['Level'] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            if (possibleBoost > bestBoost) {
+                                                bestBoost = possibleBoost;
+                                            }
+                                        } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                            bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                         }
-                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                    }
-                                } else if (skill === 'Construction') {
-                                    if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
-                                        ownsCrystalSaw = true;
+                                    } else if (skill === 'Construction') {
+                                        if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
+                                            ownsCrystalSaw = true;
+                                        }
                                     }
                                 }
                             }
@@ -4362,6 +4659,24 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     }
                     if (rules['Wield Crafted Items Override'] && !didRestart && chunkInfo['challenges'][skill].hasOwnProperty(name) && chunkInfo['challenges'][skill][name].hasOwnProperty('Output')) {
                         valids[skill][name] = chunkInfo['challenges'][skill][name]['Level'];
+                        // If component item came from earlier skill
+                        chunkInfo['challenges'][skill][name].hasOwnProperty('ItemsDetails') && Object.keys(craftedBisOverride).forEach((chalSkill) => {
+                            Object.keys(craftedBisOverride[chalSkill]).filter((chal) => chunkInfo['challenges'][skill][name]['ItemsDetails'].includes(chunkInfo['challenges'][chalSkill][chal]['Output'])).forEach((chal) => {
+                                if (!craftedBisOverrideLinking[chunkInfo['challenges'][skill][name]['Output']]) {
+                                    craftedBisOverrideLinking[chunkInfo['challenges'][skill][name]['Output']] = {};
+                                }
+                                craftedBisOverrideLinking[chunkInfo['challenges'][skill][name]['Output']][chunkInfo['challenges'][chalSkill][chal]['Output']] = true;
+                            });
+                        });
+                        // If output item is used in earlier skill
+                        chunkInfo['challenges'][skill][name].hasOwnProperty('Output') && Object.keys(craftedBisOverride).forEach((chalSkill) => {
+                            Object.keys(craftedBisOverride[chalSkill]).filter((chal) => chunkInfo['challenges'][chalSkill][chal].hasOwnProperty('Output') && chunkInfo['challenges'][chalSkill][chal].hasOwnProperty('ItemsDetails') && chunkInfo['challenges'][chalSkill][chal]['ItemsDetails'].includes(chunkInfo['challenges'][skill][name]['Output'])).forEach((chal) => {
+                                if (!craftedBisOverrideLinking[chunkInfo['challenges'][chalSkill][chal]['Output']]) {
+                                    craftedBisOverrideLinking[chunkInfo['challenges'][chalSkill][chal]['Output']] = {};
+                                }
+                                craftedBisOverrideLinking[chunkInfo['challenges'][chalSkill][chal]['Output']][chunkInfo['challenges'][skill][name]['Output']] = true;
+                            });
+                        });
                         if (!craftedBisOverride[skill]) {
                             craftedBisOverride[skill] = {};
                         }
@@ -4378,6 +4693,14 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     }
                     !!tempStorage && tempStorage.forEach((tempName) => {
                         tempAlwaysGlobal[skill][lowestName][tempName] = chunkInfo['challenges'][skill][tempName]['Level'];
+                    });
+                    chunkInfo['challenges'][skill][lowestName]['Items'].forEach((tempItem) => {
+                        if (!!items[tempItem.replaceAll(/\*/g, '')] && Object.keys(items[tempItem.replaceAll(/\*/g, '')]).length === 1 && items[tempItem.replaceAll(/\*/g, '')][Object.keys(items[tempItem.replaceAll(/\*/g, '')])[0]].split('-').length > 1 && skill === items[tempItem.replaceAll(/\*/g, '')][Object.keys(items[tempItem.replaceAll(/\*/g, '')])[0]].split('-')[1] && processingSkill[skill] && chunkInfo['challenges'][skill][Object.keys(items[tempItem.replaceAll(/\*/g, '')])[0]]['Level'] > lowestLevel) {
+                            if (!bringAlongTasks[skill]) {
+                                bringAlongTasks[skill] = {};
+                            }
+                            bringAlongTasks[skill][lowestName] = Object.keys(items[tempItem.replaceAll(/\*/g, '')])[0];
+                        }
                     });
                 }
             }
@@ -4396,7 +4719,24 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
         if (!valids['Extra']) {
             valids['Extra'] = {};
         }
-        Object.keys(monsters).filter((monster) => { return (!chunkInfo['slayerMonsters'].hasOwnProperty(monster) || (checkPrimaryMethod('Slayer', valids, baseChunkData) && (!slayerLocked || (chunkInfo['slayerMonsters'][monster] <= slayerLocked['level']))) || (!!passiveSkill && passiveSkill.hasOwnProperty('Slayer') && passiveSkill['Slayer'] >= chunkInfo['slayerMonsters'][monster])) && (rules['Kill X Boss'] || !bossMonsters.hasOwnProperty(monster)) && (!backlog['Extra'] || (!backlog['Extra']['Kill X ~|' + monster + '|~'] && !backlog['Extra']['Kill X ~|' + monster.replaceAll('#', '/') + '|~'])) }).sort().forEach((monster) => {
+        let bestBoost = 0;
+        if (rules["Boosting"]) {
+            Object.keys(chunkInfo['codeItems']['boostItems']['Slayer']).forEach((boost) => {
+                if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
+                    if (typeof chunkInfo['codeItems']['boostItems']['Slayer'][boost] === 'string') {
+                        let stringSplit = chunkInfo['codeItems']['boostItems']['Slayer'][boost].split('%+');
+                        let possibleBoost = Math.floor(1 * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                        possibleBoost = Math.floor((1 - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                        if (possibleBoost > bestBoost) {
+                            bestBoost = possibleBoost;
+                        }
+                    } else if (chunkInfo['codeItems']['boostItems']['Slayer'][boost] > bestBoost) {
+                        bestBoost = chunkInfo['codeItems']['boostItems']['Slayer'][boost];
+                    }
+                }
+            });
+        }
+        Object.keys(monsters).filter((monster) => { return (!chunkInfo['slayerMonsters'].hasOwnProperty(monster) || (checkPrimaryMethod('Slayer', valids, baseChunkData) && (!slayerLocked || (chunkInfo['slayerMonsters'][monster] <= (slayerLocked['level'] + bestBoost)))) || (!!passiveSkill && passiveSkill.hasOwnProperty('Slayer') && (passiveSkill['Slayer'] + bestBoost) >= chunkInfo['slayerMonsters'][monster])) && (rules['Kill X Boss'] || !bossMonsters.hasOwnProperty(monster)) && (!backlog['Extra'] || (!backlog['Extra']['Kill X ~|' + monster + '|~'] && !backlog['Extra']['Kill X ~|' + monster.replaceAll('#', '/') + '|~'])) }).sort().forEach((monster) => {
             valids['Extra']['Kill X ~|' + monster + '|~'] = 'Kill X';
             if (!chunkInfo['challenges']['Extra']) {
                 chunkInfo['challenges']['Extra'] = {};
@@ -4416,6 +4756,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
     }
     // Every Drop
     if (rules['Every Drop']) {
+        globalEveryDropAltMap = {};
         let drops = {};
         if (!valids['Extra']) {
             valids['Extra'] = {};
@@ -4425,7 +4766,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
         });
         Object.keys(items).filter((item) => { return !!items[item] }).sort().forEach((item) => {
             !drops[item] && Object.keys(items[item]).filter((source) => { return (items[item][source].includes('-drop') || items[item][source].includes('-Slayer') || items[item][source].includes('-Thieving') || items[item][source].includes('-Hunter')) }).forEach((source) => {
-                let realSource = source;
+                let realSource = source.replaceAll('*', '');
                 if (source.includes('Slay ')) {
                     let monster = chunkInfo['challenges']['Slayer'][source]['Output'];
                     realSource = chunkInfo['challenges']['Slayer'][source]['Output'];
@@ -4437,7 +4778,6 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                                 }
                                 dropRatesGlobal[monster][drop] = findFraction(parseFloat(dropTables[item][drop].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[item][drop].split('@')[0].split('/')[1].split('@')[0]), item.includes('GeneralSeedDropTable'));
                                 if (!drops[drop] && !!dropRatesGlobal[realSource] && !!dropRatesGlobal[realSource][drop] && !dropTables.hasOwnProperty(drop) && !drop.includes('^')) {
-                                    drops[drop] = true;
                                     valids['Extra'][realSource.replaceAll('[+]', '') + ': ~|' + drop + '|~ (' + dropRatesGlobal[realSource][drop] + ')'] = 'Every Drop';
                                     if (!chunkInfo['challenges']['Extra']) {
                                         chunkInfo['challenges']['Extra'] = {};
@@ -4449,6 +4789,10 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                                         'Label': 'Every Drop',
                                         'Permanent': false
                                     }
+                                    if (!globalEveryDropAltMap[drop]) {
+                                        globalEveryDropAltMap[drop] = [];
+                                    }
+                                    globalEveryDropAltMap[drop].push(realSource.replaceAll('[+]', '') + ': ~|' + drop + '|~ (' + dropRatesGlobal[realSource][drop] + ')');
                                 }
                             });
                         });
@@ -4464,11 +4808,41 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                 if (items[item][source].includes('-Thieving') && chunkInfo['challenges']['Thieving'].hasOwnProperty(source) && chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Output')) {
                     let monster = chunkInfo['challenges']['Thieving'][source]['Output'];
                     realSource = '[Thieving] ' + monster;
-                    !!chunkInfo['skillItems']['Thieving'][monster] && !!chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')] && Object.keys(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')]).filter(quantityDrop => (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[1])) || (parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))).forEach((quantityDrop) => {
-                        if (!dropRatesGlobal['[Thieving] ' + monster]) {
-                            dropRatesGlobal['[Thieving] ' + monster] = {};
+                    !!chunkInfo['skillItems']['Thieving'][monster] && Object.keys(chunkInfo['skillItems']['Thieving'][monster]).filter((lootItem) => !dropRatesGlobal[realSource] || !dropRatesGlobal[realSource][lootItem]).forEach((lootItem) => {
+                        if (!!dropTables[lootItem] && ((lootItem !== 'RareDropTable+' && lootItem !== 'GemDropTable+') || rules['RDT'])) {
+                            !!chunkInfo['skillItems']['Thieving'][monster][lootItem] && Object.keys(chunkInfo['skillItems']['Thieving'][monster][lootItem]).forEach((quantityDrop) => {
+                                Object.keys(dropTables[lootItem]).filter((drop) => { return (!dropRatesGlobal[realSource] || !dropRatesGlobal[realSource][drop]) && (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem][quantityDrop].split('/')[1])) || ((parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem][quantityDrop].split('/')[1]) * parseFloat(dropTables[lootItem][drop].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[lootItem][drop].split('@')[0].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) && (rules['Boss'] || !bossMonsters.hasOwnProperty(monster)) }).forEach((drop) => {
+                                    if (!dropRatesGlobal[realSource]) {
+                                        dropRatesGlobal[realSource] = {};
+                                    }
+                                    dropRatesGlobal[realSource][drop] = findFraction((parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) * parseFloat(dropTables[lootItem][drop].split('@')[0].split('/')[0].replaceAll('~', ''))) / (parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[1].replaceAll('~', '')) * parseFloat(dropTables[lootItem][drop].split('@')[0].split('/')[1].split('@')[0])), lootItem.includes('GeneralSeedDropTable'));
+                                    if (!drops[drop] && !!dropRatesGlobal[realSource] && !!dropRatesGlobal[realSource][drop] && !dropTables.hasOwnProperty(drop) && !drop.includes('^')) {
+                                        valids['Extra'][realSource.replaceAll('[+]', '') + ': ~|' + drop + '|~ (' + dropRatesGlobal[realSource][drop] + ')'] = 'Every Drop';
+                                        if (!chunkInfo['challenges']['Extra']) {
+                                            chunkInfo['challenges']['Extra'] = {};
+                                        }
+                                        chunkInfo['challenges']['Extra'][realSource.replaceAll('[+]', '') + ': ~|' + drop + '|~ (' + dropRatesGlobal[realSource][drop] + ')'] = {
+                                            'Category': ['Every Drop'],
+                                            'Items': [drop],
+                                            'ItemsDetails': [drop],
+                                            'Label': 'Every Drop',
+                                            'Permanent': false
+                                        }
+                                        if (!globalEveryDropAltMap[drop]) {
+                                            globalEveryDropAltMap[drop] = [];
+                                        }
+                                        globalEveryDropAltMap[drop].push(realSource.replaceAll('[+]', '') + ': ~|' + drop + '|~ (' + dropRatesGlobal[realSource][drop] + ')');
+                                    }
+                                });
+                            });
+                        } else {
+                            !!chunkInfo['skillItems']['Thieving'][monster] && !!chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')] && Object.keys(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')]).filter(quantityDrop => (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[1])) || (parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))).forEach((quantityDrop) => {
+                                if (!dropRatesGlobal['[Thieving] ' + monster]) {
+                                    dropRatesGlobal['[Thieving] ' + monster] = {};
+                                }
+                                dropRatesGlobal['[Thieving] ' + monster][lootItem.replaceAll('*', '')] = (chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/').length <= 1) ? chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop] : findFraction(parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][lootItem.replaceAll('*', '')][quantityDrop].split('/')[1].replaceAll('~', '')));
+                            });
                         }
-                        dropRatesGlobal['[Thieving] ' + monster][item.replaceAll('*', '')] = (chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/').length <= 1) ? chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop] : findFraction(parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][item.replaceAll('*', '')][quantityDrop].split('/')[1].replaceAll('~', '')));
                     });
                 }
                 // Every Drop Implings
@@ -4483,7 +4857,6 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                     });
                 }
                 if (!drops[item.replaceAll('*', '')] && !!dropRatesGlobal[realSource] && !!dropRatesGlobal[realSource][item.replaceAll('*', '')] && !dropTables.hasOwnProperty(item.replaceAll('*', '')) && !item.replaceAll('*', '').includes('^')) {
-                    drops[item.replaceAll('*', '')] = true;
                     valids['Extra'][realSource.replaceAll('[+]', '') + ': ~|' + item.replaceAll('*', '') + '|~ (' + dropRatesGlobal[realSource][item.replaceAll('*', '')] + ')'] = 'Every Drop';
                     if (!chunkInfo['challenges']['Extra']) {
                         chunkInfo['challenges']['Extra'] = {};
@@ -4495,9 +4868,14 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                         'Label': 'Every Drop',
                         'Permanent': false
                     }
+                    if (!globalEveryDropAltMap[item.replaceAll('*', '')]) {
+                        globalEveryDropAltMap[item.replaceAll('*', '')] = [];
+                    }
+                    globalEveryDropAltMap[item.replaceAll('*', '')].push(realSource.replaceAll('[+]', '') + ': ~|' + item.replaceAll('*', '') + '|~ (' + dropRatesGlobal[realSource][item.replaceAll('*', '')] + ')');
                 }
             });
         });
+        Object.keys(globalEveryDropAltMap).forEach((it) => globalEveryDropAltMap[it].sort());
     }
     // All Droptables
     if (rules['All Droptables']) {
@@ -4514,7 +4892,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
             }
             drops[line.split(':')[0]][line.split('|')[1]][line.split(' ~')[0].split(': ')[1]] = true;
         });
-        Object.keys(items).filter((item) => { return !!items[item] }).sort().forEach((item) => {
+        Object.keys(items).filter((item) => { return !!items[item] && !item.includes('^') }).sort().forEach((item) => {
             Object.keys(items[item]).filter((source) => { return source.includes('Slay ') }).forEach((source) => {
                 let monster = chunkInfo['challenges']['Slayer'][source]['Output'];
                 if (!!dropTables[item] && ((item !== 'RareDropTable+' && item !== 'GemDropTable+') || rules['RDT'])) {
@@ -4540,7 +4918,8 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                                     calcedQuantity = dropTables[item][drop].split('@')[1] * quantityDrop;
                                 }
                             }
-                            dropTablesGlobal[monster][drop][calcedQuantity] = findFraction(parseFloat(dropTables[item][drop].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[item][drop].split('@')[0].split('/')[1]), item.includes('GeneralSeedDropTable'));
+                            let droprate = parseFloat(dropTables[item][drop].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[item][drop].split('@')[0].split('/')[1]);
+                            dropTablesGlobal[monster][drop][calcedQuantity] = isNaN(droprate) ? dropTables[item][drop].split('@')[0] : findFraction(droprate);
                         });
                     });
                 } else {
@@ -4557,22 +4936,36 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
             });
             Object.keys(items[item]).filter((source) => { return items[item][source].includes('-Thieving') && chunkInfo['challenges']['Thieving'].hasOwnProperty(source) && chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Output') }).forEach((source) => {
                 let monster = chunkInfo['challenges']['Thieving'][source]['Output'];
-                !!chunkInfo['skillItems']['Thieving'] && !!chunkInfo['skillItems']['Thieving'][monster] && Object.keys(chunkInfo['skillItems']['Thieving'][monster]).forEach((drop) => {
-                    !!chunkInfo['skillItems']['Thieving'][monster][drop] && Object.keys(chunkInfo['skillItems']['Thieving'][monster][drop]).filter(quantityDrop => (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1])) || (parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))).forEach((quantityDrop) => {
-                        let addon = chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Mix') ? '-mix' :chunkInfo['challenges']['Thieving'][source].hasOwnProperty('NPCs') ? '-npc' : chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Objects') ? '-object' : '';
-                        if (!dropTablesGlobal['[Thieving] ' + monster + addon]) {
-                            dropTablesGlobal['[Thieving] ' + monster + addon] = {};
+                !!chunkInfo['skillItems']['Thieving'] && !!chunkInfo['skillItems']['Thieving'][monster] && Object.keys(chunkInfo['skillItems']['Thieving'][monster]).filter((drop) => !items.hasOwnProperty(drop + '*^^')).forEach((drop) => {
+                    !!chunkInfo['skillItems']['Thieving'][monster][drop] && Object.keys(chunkInfo['skillItems']['Thieving'][monster][drop]).forEach((quantityDrop) => {
+                        if (!!dropTables[drop] && ((drop !== 'RareDropTable+' && drop !== 'GemDropTable+') || rules['RDT'])) {
+                            Object.keys(dropTables[drop]).filter((tableItem) => { return (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1])) || ((parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1]) * parseFloat(dropTables[drop][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[drop][tableItem].split('@')[0].split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) && (rules['Boss'] || !bossMonsters.hasOwnProperty(monster)) }).forEach((tableItem) => {
+                                let addon = chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Mix') ? '-mix' :chunkInfo['challenges']['Thieving'][source].hasOwnProperty('NPCs') ? '-npc' : chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Objects') ? '-object' : '';
+                                if (!dropTablesGlobal['[Thieving] ' + monster + addon]) {
+                                    dropTablesGlobal['[Thieving] ' + monster + addon] = {};
+                                }
+                                if (!dropTablesGlobal['[Thieving] ' + monster + addon][tableItem]) {
+                                    dropTablesGlobal['[Thieving] ' + monster + addon][tableItem] = {};
+                                }
+                                dropTablesGlobal['[Thieving] ' + monster + addon][tableItem][quantityDrop] = (chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/').length <= 1) ? chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop] : findFraction(((parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1]) * parseFloat(dropTables[drop][tableItem].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(dropTables[drop][tableItem].split('@')[0].split('/')[1]))));
+                            });
+                        } else if (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1])) || (parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) {
+                            let addon = chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Mix') ? '-mix' :chunkInfo['challenges']['Thieving'][source].hasOwnProperty('NPCs') ? '-npc' : chunkInfo['challenges']['Thieving'][source].hasOwnProperty('Objects') ? '-object' : '';
+                            if (!dropTablesGlobal['[Thieving] ' + monster + addon]) {
+                                dropTablesGlobal['[Thieving] ' + monster + addon] = {};
+                            }
+                            if (!dropTablesGlobal['[Thieving] ' + monster + addon][drop]) {
+                                dropTablesGlobal['[Thieving] ' + monster + addon][drop] = {};
+                            }
+                            dropTablesGlobal['[Thieving] ' + monster + addon][drop][quantityDrop] = (chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/').length <= 1) ? chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop] : findFraction(parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1].replaceAll('~', '')));
                         }
-                        if (!dropTablesGlobal['[Thieving] ' + monster + addon][drop]) {
-                            dropTablesGlobal['[Thieving] ' + monster + addon][drop] = {};
-                        }
-                        dropTablesGlobal['[Thieving] ' + monster + addon][drop][quantityDrop] = (chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/').length <= 1) ? chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop] : findFraction(parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Thieving'][monster][drop][quantityDrop].split('/')[1].replaceAll('~', '')));
                     });
                 });
             });
             Object.keys(items[item]).filter((source) => { return items[item][source].includes('-Hunter') && source.includes('impling') && chunkInfo['challenges']['Hunter'].hasOwnProperty(source) && chunkInfo['challenges']['Hunter'][source].hasOwnProperty('Output') }).forEach((source) => {
                 let monster = chunkInfo['challenges']['Hunter'][source]['Output'];
-                !!chunkInfo['skillItems']['Hunter'][monster] && Object.keys(chunkInfo['skillItems']['Hunter'][monster]).forEach((drop) => {
+                let npc = monster.includes(' jar') ? monster.split(' jar')[0].trim(): monster;
+                !!chunkInfo['skillItems']['Hunter'][monster] && (!backloggedSources || !backloggedSources['npcs'] || !backloggedSources['npcs'][npc]) && Object.keys(chunkInfo['skillItems']['Hunter'][monster]).filter((drop) => !items.hasOwnProperty(drop + '*^^')).forEach((drop) => {
                     !!chunkInfo['skillItems']['Hunter'][monster][drop] && Object.keys(chunkInfo['skillItems']['Hunter'][monster][drop]).filter(quantityDrop => (rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['skillItems']['Hunter'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Hunter'][monster][drop][quantityDrop].split('/')[1])) || (parseFloat(chunkInfo['skillItems']['Hunter'][monster][drop][quantityDrop].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['skillItems']['Hunter'][monster][drop][quantityDrop].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1])))).forEach((quantityDrop) => {
                         if (!dropTablesGlobal[monster.replaceAll(' jar', '') + '-npc']) {
                             dropTablesGlobal[monster.replaceAll(' jar', '') + '-npc'] = {};
@@ -4585,7 +4978,7 @@ let calcChallengesWork = function(chunks, baseChunkData, oldTempItemSkill) {
                 });
             });
         });
-        Object.keys(dropTablesGlobal).forEach((monster) => {
+        Object.keys(dropTablesGlobal).filter((monster) => !monster.includes('-') || ![...skillNames, 'Nonskill'].includes(monster.split('-')[1])).forEach((monster) => {
             dropTablesGlobal.hasOwnProperty(monster) && Object.keys(dropTablesGlobal[monster]).filter(item => { return !item.includes('^') }).forEach((item) => {
                 dropTablesGlobal[monster].hasOwnProperty(item) && Object.keys(dropTablesGlobal[monster][item]).forEach((quantity) => {
                     if ((!drops[monster] || !drops[monster][item] || !drops[monster][item][quantity]) && !!dropTablesGlobal[monster] && !!dropTablesGlobal[monster][item] && !!dropTablesGlobal[monster][item][quantity] && !dropTables.hasOwnProperty(item)) {
@@ -4715,20 +5108,22 @@ let checkPrimaryMethod = function(skill, valids, baseChunkData) {
                     let ownsCrystalSaw = false;
                     Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                         if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                            if (boost !== 'Crystal saw') {
-                                if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                    let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                    let possibleBoost = Math.floor(valids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    possibleBoost = Math.floor((valids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    if (possibleBoost > bestBoost) {
-                                        bestBoost = possibleBoost;
+                            if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                                if (boost !== 'Crystal saw') {
+                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                        let possibleBoost = Math.floor(valids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        possibleBoost = Math.floor((valids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        if (possibleBoost > bestBoost) {
+                                            bestBoost = possibleBoost;
+                                        }
+                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                     }
-                                } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                    bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                }
-                            } else if (skill === 'Construction') {
-                                if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
-                                    ownsCrystalSaw = true;
+                                } else if (skill === 'Construction') {
+                                    if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
+                                        ownsCrystalSaw = true;
+                                    }
                                 }
                             }
                         }
@@ -4942,7 +5337,7 @@ let calcBIS = function(completedOnly) {
                     //
                 } else {
                     if (ammo.replaceAll(/\*/g, '').includes('[+]')) {
-                        !!itemsPlus[ammo.replaceAll(/\*/g, '')] && itemsPlus[ammo.replaceAll(/\*/g, '')].filter((plus) => { return !!baseChunkData['items'][plus] }).forEach((plus) => {
+                        !!itemsPlus[ammo.replaceAll(/\*/g, '')] && itemsPlus[ammo.replaceAll(/\*/g, '')].filter((plus) => { return !!baseChunkData['items'][plus] && (!rules['Consumable Primary BiS'] || !chunkInfo['equipment'][plus].is_consumable || Object.keys(baseChunkData['items'][plus]).filter(source => !baseChunkData['items'][plus][source].includes('secondary-')).length > 0) }).forEach((plus) => {
                             if (bestAmmo === null || chunkInfo['equipment'][plus].ranged_strength > chunkInfo['equipment'][bestAmmo].ranged_strength) {
                                 let tempTempValidAmmo = false;
                                 !!baseChunkData['items'][plus] && Object.keys(baseChunkData['items'][plus]).filter(source => !baseChunkData['items'][plus][source].includes('-') || !processingSkill[baseChunkData['items'][plus][source].split('-')[1]] || rules['Wield Crafted Items'] || baseChunkData['items'][plus][source].split('-')[1] === 'Slayer').length > 0 && (tempTempValidAmmo = true);
@@ -4962,7 +5357,7 @@ let calcBIS = function(completedOnly) {
                                 }
                             }
                         });
-                    } else if (chunkInfo['equipment'].hasOwnProperty(ammo)) {
+                    } else if (chunkInfo['equipment'].hasOwnProperty(ammo) && !!baseChunkData['items'][ammo] && (!rules['Consumable Primary BiS'] || !chunkInfo['equipment'][ammo].is_consumable || Object.keys(baseChunkData['items'][ammo]).filter(source => !baseChunkData['items'][ammo][source].includes('secondary-')).length > 0)) {
                         if (bestAmmo === null || chunkInfo['equipment'][ammo].ranged_strength > chunkInfo['equipment'][bestAmmo].ranged_strength) {
                             let tempTempValidAmmo = false;
                             !!baseChunkData['items'][ammo] && Object.keys(baseChunkData['items'][ammo]).filter(source => !baseChunkData['items'][ammo][source].includes('-') || !processingSkill[baseChunkData['items'][ammo][source].split('-')[1]] || rules['Wield Crafted Items'] || baseChunkData['items'][ammo][source].split('-')[1] === 'Slayer').length > 0 && (tempTempValidAmmo = true);
@@ -5251,7 +5646,7 @@ let calcBIS = function(completedOnly) {
                                 //
                             } else {
                                 if (ammo.replaceAll(/\*/g, '').includes('[+]')) {
-                                    !!itemsPlus[ammo.replaceAll(/\*/g, '')] && itemsPlus[ammo.replaceAll(/\*/g, '')].filter((plus) => { return !!baseChunkData['items'][plus] }).forEach((plus) => {
+                                    !!itemsPlus[ammo.replaceAll(/\*/g, '')] && itemsPlus[ammo.replaceAll(/\*/g, '')].filter((plus) => { return !!baseChunkData['items'][plus] && (!rules['Consumable Primary BiS'] || !chunkInfo['equipment'][plus].is_consumable || Object.keys(baseChunkData['items'][plus]).filter(source => !baseChunkData['items'][plus][source].includes('secondary-')).length > 0) }).forEach((plus) => {
                                         if (bestAmmo === null || chunkInfo['equipment'][plus].ranged_strength > chunkInfo['equipment'][bestAmmo].ranged_strength) {
                                             let tempTempValidAmmo = false;
                                             !!baseChunkData['items'][plus] && Object.keys(baseChunkData['items'][plus]).filter(source => !baseChunkData['items'][plus][source].includes('-') || !processingSkill[baseChunkData['items'][plus][source].split('-')[1]] || rules['Wield Crafted Items'] || baseChunkData['items'][plus][source].split('-')[1] === 'Slayer').length > 0 && (tempTempValidAmmo = true);
@@ -5271,7 +5666,7 @@ let calcBIS = function(completedOnly) {
                                             }
                                         }
                                     });
-                                } else if (chunkInfo['equipment'].hasOwnProperty(ammo)) {
+                                } else if (chunkInfo['equipment'].hasOwnProperty(ammo) && !!baseChunkData['items'][ammo] && (!rules['Consumable Primary BiS'] || !chunkInfo['equipment'][ammo].is_consumable || Object.keys(baseChunkData['items'][ammo]).filter(source => !baseChunkData['items'][ammo][source].includes('secondary-')).length > 0)) {
                                     if (bestAmmo === null || chunkInfo['equipment'][ammo].ranged_strength > chunkInfo['equipment'][bestAmmo].ranged_strength) {
                                         let tempTempValidAmmo = false;
                                         !!baseChunkData['items'][ammo] && Object.keys(baseChunkData['items'][ammo]).filter(source => !baseChunkData['items'][ammo][source].includes('-') || !processingSkill[baseChunkData['items'][ammo][source].split('-')[1]] || rules['Wield Crafted Items'] || baseChunkData['items'][ammo][source].split('-')[1] === 'Slayer').length > 0 && (tempTempValidAmmo = true);
@@ -7868,14 +8263,14 @@ let calcBIS = function(completedOnly) {
                         if (!!globalValids['BiS']['Obtain' + article + '~|' + formatEquip(item) + '|~'] || (!!globalCompletedBiS['Obtain' + article + '~|' + formatEquip(item) + '|~'] && completedOnly)) {
                             if (!completedOnly) {
                                 globalValids['BiS']['Obtain' + article + '~|' + formatEquip(item) + '|~'] = skill + '/​' + globalValids['BiS']['Obtain' + article + '~|' + formatEquip(item) + '|~'];
-                            } else {
+                            } else if (!!globalCompletedBiS['Obtain' + article + '~|' + formatEquip(item) + '|~']) {
                                 globalCompletedBiS['Obtain' + article + '~|' + formatEquip(item) + '|~'] = skill + '/​' + globalCompletedBiS['Obtain' + article + '~|' + formatEquip(item) + '|~'];
                             }
                             if (Object.values(highestOverallLocal).includes(item) || completedEquipment.hasOwnProperty(item)) {
                                 if (slot === '2h' && !rules['Show Best in Slot 1H and 2H']) {
                                     highestOverallLocal[skill.replaceAll(' ', '_') + '-weapon'] = item;
                                     highestOverallLocal[skill.replaceAll(' ', '_') + '-shield'] = 'N/A';
-                                } else {
+                                } else if (!completedOnly || !!globalCompletedBiS['Obtain' + article + '~|' + formatEquip(item) + '|~']) {
                                     highestOverallLocal[skill.replaceAll(' ', '_') + '-' + slot] = item;
                                 }
                             }
@@ -8023,20 +8418,22 @@ let calcCurrentChallenges2 = function() {
                         let ownsCrystalSaw = false;
                         Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                             if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                if (boost !== 'Crystal saw') {
-                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                        let possibleBoost = Math.floor(globalValids[skill][name] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        possibleBoost = Math.floor((globalValids[skill][name] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        if (possibleBoost > bestBoost) {
-                                            bestBoost = possibleBoost;
+                                if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(name) || !chunkInfo['codeItems']['boostTaskBans'][skill][name].includes(boost)) {
+                                    if (boost !== 'Crystal saw') {
+                                        if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                            let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                            let possibleBoost = Math.floor(globalValids[skill][name] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            possibleBoost = Math.floor((globalValids[skill][name] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            if (possibleBoost > bestBoost) {
+                                                bestBoost = possibleBoost;
+                                            }
+                                        } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                            bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                         }
-                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                    }
-                                } else if (skill === 'Construction') {
-                                    if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
-                                        ownsCrystalSaw = true;
+                                    } else if (skill === 'Construction') {
+                                        if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
+                                            ownsCrystalSaw = true;
+                                        }
                                     }
                                 }
                             }
@@ -8062,20 +8459,22 @@ let calcCurrentChallenges2 = function() {
                     let ownsCrystalSaw = false;
                     Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                         if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                            if (boost !== 'Crystal saw') {
-                                if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                    let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                    let possibleBoost = Math.floor(globalValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    possibleBoost = Math.floor((globalValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                    if (possibleBoost > bestBoost) {
-                                        bestBoost = possibleBoost;
+                            if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                                if (boost !== 'Crystal saw') {
+                                    if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                        let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                        let possibleBoost = Math.floor(globalValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        possibleBoost = Math.floor((globalValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                        if (possibleBoost > bestBoost) {
+                                            bestBoost = possibleBoost;
+                                        }
+                                    } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                        bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                     }
-                                } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                    bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                }
-                            } else if (skill === 'Construction') {
-                                if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
-                                    ownsCrystalSaw = true;
+                                } else if (skill === 'Construction') {
+                                    if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
+                                        ownsCrystalSaw = true;
+                                    }
                                 }
                             }
                         }
@@ -8161,21 +8560,23 @@ let calcCurrentChallenges2 = function() {
                     if (!!challenge && rules["Boosting"] && chunkInfo['codeItems']['boostItems'].hasOwnProperty(subSkill) && !chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('NoBoost') && (!completedChallenges[subSkill] || (!completedChallenges[subSkill].hasOwnProperty(challenge) && !completedChallenges[subSkill][challenge.replaceAll('#', '/')]))) {
                         Object.keys(chunkInfo['codeItems']['boostItems'][subSkill]).forEach((boost) => {
                             if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                                if (boost !== 'Crystal saw') {
-                                    if (typeof chunkInfo['codeItems']['boostItems'][subSkill][boost] === 'string') {
-                                        let stringSplit = chunkInfo['codeItems']['boostItems'][subSkill][boost].split('%+');
-                                        let possibleBoost = Math.floor(globalValids[subSkill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        possibleBoost = Math.floor((globalValids[subSkill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                        if (possibleBoost > bestBoost) {
-                                            bestBoost = possibleBoost;
+                                if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(subSkill) || !chunkInfo['codeItems']['boostTaskBans'][subSkill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][subSkill][challenge].includes(boost)) {
+                                    if (boost !== 'Crystal saw') {
+                                        if (typeof chunkInfo['codeItems']['boostItems'][subSkill][boost] === 'string') {
+                                            let stringSplit = chunkInfo['codeItems']['boostItems'][subSkill][boost].split('%+');
+                                            let possibleBoost = Math.floor(globalValids[subSkill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            possibleBoost = Math.floor((globalValids[subSkill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                            if (possibleBoost > bestBoost) {
+                                                bestBoost = possibleBoost;
+                                            }
+                                        } else if (chunkInfo['codeItems']['boostItems'][subSkill][boost] > bestBoost) {
+                                            bestBoost = chunkInfo['codeItems']['boostItems'][subSkill][boost];
                                         }
-                                    } else if (chunkInfo['codeItems']['boostItems'][subSkill][boost] > bestBoost) {
-                                        bestBoost = chunkInfo['codeItems']['boostItems'][subSkill][boost];
-                                    }
-                                } else if (subSkill === 'Construction') {
-                                    if (chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][subSkill][challenge]['Items'].includes('Saw[+]')) {
-                                        ownsCrystalSaw = true;
-                                        chunkInfo['challenges'][subSkill][challenge]['ItemsDetails'].push('Crystal saw');
+                                    } else if (subSkill === 'Construction') {
+                                        if (chunkInfo['challenges'][subSkill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][subSkill][challenge]['Items'].includes('Saw[+]')) {
+                                            ownsCrystalSaw = true;
+                                            chunkInfo['challenges'][subSkill][challenge]['ItemsDetails'].push('Crystal saw');
+                                        }
                                     }
                                 }
                             }
@@ -8203,23 +8604,25 @@ let calcCurrentChallenges2 = function() {
                 let ownsCrystalSaw2 = false;
                 Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                     if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                        if (boost !== 'Crystal saw') {
-                            if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                let possibleBoost = Math.floor(globalValids[skill][name] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                possibleBoost = Math.floor((globalValids[skill][name] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                if (possibleBoost > bestBoost2) {
-                                    bestBoost2 = possibleBoost;
+                        if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(name) || !chunkInfo['codeItems']['boostTaskBans'][skill][name].includes(boost)) {
+                            if (boost !== 'Crystal saw') {
+                                if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                    let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                    let possibleBoost = Math.floor(globalValids[skill][name] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                    possibleBoost = Math.floor((globalValids[skill][name] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                    if (possibleBoost > bestBoost2) {
+                                        bestBoost2 = possibleBoost;
+                                        bestBoostSource2 = boost;
+                                    }
+                                } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost2) {
+                                    bestBoost2 = chunkInfo['codeItems']['boostItems'][skill][boost];
                                     bestBoostSource2 = boost;
                                 }
-                            } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost2) {
-                                bestBoost2 = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                bestBoostSource2 = boost;
-                            }
-                        } else if (skill === 'Construction') {
-                            if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
-                                ownsCrystalSaw2 = true;
-                                chunkInfo['challenges'][skill][name]['ItemsDetails'].push('Crystal saw');
+                            } else if (skill === 'Construction') {
+                                if (chunkInfo['challenges'][skill][name].hasOwnProperty('Items') && chunkInfo['challenges'][skill][name]['Items'].includes('Saw[+]')) {
+                                    ownsCrystalSaw2 = true;
+                                    chunkInfo['challenges'][skill][name]['ItemsDetails'].push('Crystal saw');
+                                }
                             }
                         }
                     }
@@ -8252,23 +8655,25 @@ let calcCurrentChallenges2 = function() {
                 let ownsCrystalSaw = false;
                 Object.keys(chunkInfo['codeItems']['boostItems'][skill]).forEach((boost) => {
                     if (baseChunkData.hasOwnProperty(boost.includes('~') ? boost.split('~')[1] : 'items') && (baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]) || baseChunkData[boost.includes('~') ? boost.split('~')[1] : 'items'].hasOwnProperty(boost.split('~')[0]))) {
-                        if (boost !== 'Crystal saw') {
-                            if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
-                                let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
-                                let possibleBoost = Math.floor(globalValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                possibleBoost = Math.floor((globalValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
-                                if (possibleBoost > bestBoost) {
-                                    bestBoost = possibleBoost;
+                        if (!chunkInfo['codeItems']['boostTaskBans'] || !chunkInfo['codeItems']['boostTaskBans'].hasOwnProperty(skill) || !chunkInfo['codeItems']['boostTaskBans'][skill].hasOwnProperty(challenge) || !chunkInfo['codeItems']['boostTaskBans'][skill][challenge].includes(boost)) {
+                            if (boost !== 'Crystal saw') {
+                                if (typeof chunkInfo['codeItems']['boostItems'][skill][boost] === 'string') {
+                                    let stringSplit = chunkInfo['codeItems']['boostItems'][skill][boost].split('%+');
+                                    let possibleBoost = Math.floor(globalValids[skill][challenge] * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                    possibleBoost = Math.floor((globalValids[skill][challenge] - possibleBoost) * stringSplit[0] / 100 + parseInt(stringSplit[1]));
+                                    if (possibleBoost > bestBoost) {
+                                        bestBoost = possibleBoost;
+                                        bestBoostSource = boost;
+                                    }
+                                } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
+                                    bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
                                     bestBoostSource = boost;
                                 }
-                            } else if (chunkInfo['codeItems']['boostItems'][skill][boost] > bestBoost) {
-                                bestBoost = chunkInfo['codeItems']['boostItems'][skill][boost];
-                                bestBoostSource = boost;
-                            }
-                        } else if (skill === 'Construction') {
-                            if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
-                                ownsCrystalSaw = true;
-                                chunkInfo['challenges'][skill][challenge]['ItemsDetails'].push('Crystal saw');
+                            } else if (skill === 'Construction') {
+                                if (chunkInfo['challenges'][skill][challenge].hasOwnProperty('Items') && chunkInfo['challenges'][skill][challenge]['Items'].includes('Saw[+]')) {
+                                    ownsCrystalSaw = true;
+                                    chunkInfo['challenges'][skill][challenge]['ItemsDetails'].push('Crystal saw');
+                                }
                             }
                         }
                     }
@@ -8333,6 +8738,11 @@ let calcCurrentChallenges2 = function() {
             }
         });
     });
+    !!manualTasks && Object.keys(manualTasks).filter((skill) => chunkInfo['challenges'].hasOwnProperty(skill)).forEach((skill) => {
+        Object.keys(manualTasks[skill]).filter((challenge) => chunkInfo['challenges'][skill].hasOwnProperty(challenge) && chunkInfo['challenges'][skill][challenge].hasOwnProperty('ManualValid')).forEach((challenge) => {
+            delete chunkInfo['challenges'][skill][challenge]['ManualValid'];
+        });
+    });
     return tempChallengeArr;
 }
 
@@ -8373,7 +8783,7 @@ let findConnectedSections = function(chunksIn, sections) {
             if (sections.hasOwnProperty(chunk) && sections[chunk].hasOwnProperty(sec) && sections[chunk][sec] === false) {
                 delete sections[chunk][sec];
             } else if (!manualSections || !manualSections.hasOwnProperty(chunk) || !manualSections[chunk].hasOwnProperty(sec) || manualSections[chunk][sec] !== false) {
-                if (optOutSections || (chunkInfo['sections'][chunk][sec].filter((connection) => (connection.includes('-') ? (sections.hasOwnProperty(connection.split('-')[0]) && sections[connection.split('-')[0]].hasOwnProperty(connection.split('-')[1])) : chunksIn.hasOwnProperty(connection))).length > 0) || (!!chunkInfo['chunks'][chunk] && chunkInfo['chunks'][chunk].hasOwnProperty('Sections') && !!chunkInfo['chunks'][chunk]['Sections'][sec] && chunkInfo['chunks'][chunk]['Sections'][sec].hasOwnProperty('Connect') && Object.keys(chunkInfo['chunks'][chunk]['Sections'][sec]['Connect']).filter((subChunk) => !!chunkInfo['chunks'][subChunk] && chunkInfo['chunks'][subChunk].hasOwnProperty('Name') && chunksIn.hasOwnProperty(chunkInfo['chunks'][subChunk]['Name']) && chunksIn[chunkInfo['chunks'][subChunk]['Name']] !== false && chunkInfo['chunks'][subChunk]['Name'] !== 'Zanaris' && chunkInfo['chunks'][subChunk]['Name'] !== 'Puro-Puro').length > 0)) {
+                if (optOutSectionsWater || (optOutSections && !sec.includes('W')) || (chunkInfo['sections'][chunk][sec].filter((connection) => (connection.includes('-') ? (sections.hasOwnProperty(connection.split('-')[0]) && sections[connection.split('-')[0]].hasOwnProperty(connection.split('-')[1]) && sections[connection.split('-')[0]][connection.split('-')[1]]) : chunksIn.hasOwnProperty(connection))).length > 0) || (!!chunkInfo['chunks'][chunk] && chunkInfo['chunks'][chunk].hasOwnProperty('Sections') && !!chunkInfo['chunks'][chunk]['Sections'][sec] && chunkInfo['chunks'][chunk]['Sections'][sec].hasOwnProperty('Connect') && Object.keys(chunkInfo['chunks'][chunk]['Sections'][sec]['Connect']).filter((subChunk) => !!chunkInfo['chunks'][subChunk] && chunkInfo['chunks'][subChunk].hasOwnProperty('Name') && chunksIn.hasOwnProperty(chunkInfo['chunks'][subChunk]['Name']) && chunksIn[chunkInfo['chunks'][subChunk]['Name']] !== false && !unconnectedAreas.includes(chunkInfo['chunks'][subChunk]['Name'])).length > 0)) {
                     if (!sections[chunk]) {
                         sections[chunk] = {};
                     }
@@ -8446,7 +8856,7 @@ let gatherChunksInfo = function(chunksIn) {
                                         }
                                         if ((chunkInfo['drops'][monster][drop][quantity] === 'Always' && dropTables[drop][item].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[drop][item].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) {
                                             items[item][monster] = 'primary-drop';
-                                        } else {
+                                        } else if (!items[item][monster]) {
                                             items[item][monster] = 'secondary-drop';
                                         }
                                         if (!dropRatesGlobal[monster]) {
@@ -8474,7 +8884,8 @@ let gatherChunksInfo = function(chunksIn) {
                                                 calcedQuantity = dropTables[drop][item].split('@')[1].includes('-') ? dropTables[drop][item].split('@')[1] : dropTables[drop][item].split('@')[1] * quantity;
                                             }
                                         }
-                                        dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                        let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                        dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                     }
                                 });
                             } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -8484,7 +8895,7 @@ let gatherChunksInfo = function(chunksIn) {
                                 }
                                 if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                     items[drop][monster] = 'primary-drop';
-                                } else {
+                                } else if (!items[drop][monster]) {
                                     items[drop][monster] = 'secondary-drop';
                                 }
                                 if (!dropRatesGlobal[monster]) {
@@ -8505,7 +8916,7 @@ let gatherChunksInfo = function(chunksIn) {
                                 }
                                 if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                     items[drop][monster] = 'primary-drop';
-                                } else {
+                                } else if (!items[drop][monster]) {
                                     items[drop][monster] = 'secondary-drop';
                                 }
                                 if (!dropRatesGlobal[monster]) {
@@ -8536,7 +8947,7 @@ let gatherChunksInfo = function(chunksIn) {
                                         }
                                         if ((chunkInfo['drops'][monster][drop][quantity] === 'Always' && dropTables[drop][item].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[drop][item].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (((parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'))) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))) {
                                             items[item][monster] = 'primary-drop';
-                                        } else {
+                                        } else if (!items[item][monster]) {
                                             items[item][monster] = 'secondary-drop';
                                         }
                                         if (!dropRatesGlobal[monster]) {
@@ -8563,7 +8974,8 @@ let gatherChunksInfo = function(chunksIn) {
                                                 calcedQuantity = dropTables[drop][item].split('@')[1] * quantity;
                                             }
                                         }
-                                        dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                        let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                        dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                     }
                                 });
                             } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -8573,7 +8985,7 @@ let gatherChunksInfo = function(chunksIn) {
                                 }
                                 if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                     items[drop][monster] = 'primary-drop';
-                                } else {
+                                } else if (!items[drop][monster]) {
                                     items[drop][monster] = 'secondary-drop';
                                 }
                                 if (!dropRatesGlobal[monster]) {
@@ -8668,7 +9080,7 @@ let gatherChunksInfo = function(chunksIn) {
                                     }
                                     if ((chunkInfo['drops'][monster][drop][quantity] === 'Always' && dropTables[drop][item].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[drop][item].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')) >= parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1]))) {
                                         items[item][monster] = 'primary-drop';
-                                    } else {
+                                    } else if (!items[item][monster]) {
                                         items[item][monster] = 'secondary-drop';
                                     }
                                     if (!dropRatesGlobal[monster]) {
@@ -8696,7 +9108,8 @@ let gatherChunksInfo = function(chunksIn) {
                                             calcedQuantity = dropTables[drop][item].split('@')[1].includes('-') ? dropTables[drop][item].split('@')[1] : dropTables[drop][item].split('@')[1] * quantity;
                                         }
                                     }
-                                    dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                    let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                    dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                 }
                             });
                         } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -8706,7 +9119,7 @@ let gatherChunksInfo = function(chunksIn) {
                             }
                             if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                 items[drop][monster] = 'primary-drop';
-                            } else {
+                            } else if (!items[drop][monster]) {
                                 items[drop][monster] = 'secondary-drop';
                             }
                             if (!dropRatesGlobal[monster]) {
@@ -8727,7 +9140,7 @@ let gatherChunksInfo = function(chunksIn) {
                             }
                             if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                 items[drop][monster] = 'primary-drop';
-                            } else {
+                            } else if (!items[drop][monster]) {
                                 items[drop][monster] = 'secondary-drop';
                             }
                             if (!dropRatesGlobal[monster]) {
@@ -8758,7 +9171,7 @@ let gatherChunksInfo = function(chunksIn) {
                                     }
                                     if ((chunkInfo['drops'][monster][drop][quantity] === 'Always' && dropTables[drop][item].split('@')[0] === 'Always') || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && (isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', '')) || isNaN(dropTables[drop][item].split('@')[0].replaceAll('/', '').replaceAll('@', '')))) || (((parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'))) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))) {
                                         items[item][monster] = 'primary-drop';
-                                    } else {
+                                    } else if (!items[item][monster]) {
                                         items[item][monster] = 'secondary-drop';
                                     }
                                     if (!dropRatesGlobal[monster]) {
@@ -8785,7 +9198,8 @@ let gatherChunksInfo = function(chunksIn) {
                                             calcedQuantity = dropTables[drop][item].split('@')[1] * quantity;
                                         }
                                     }
-                                    dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                                    let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                                    dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                                 }
                             });
                         } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -8795,7 +9209,7 @@ let gatherChunksInfo = function(chunksIn) {
                             }
                             if (chunkInfo['drops'][monster][drop][quantity] === 'Always' || (parseInt(secondaryPrimaryNum.split('/')[1]) > 50 && isNaN(chunkInfo['drops'][monster][drop][quantity].replaceAll('/', '').replaceAll('@', ''))) || ((chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1 && (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])) < 1) || (!(chunkInfo['drops'][monster][drop][quantity].split('/').length <= 1) && (parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1].replaceAll('~', '')) >= (parseFloat(secondaryPrimaryNum.split('/')[0].replaceAll('~', '')) / parseFloat(secondaryPrimaryNum.split('/')[1])))))) {
                                 items[drop][monster] = 'primary-drop';
-                            } else {
+                            } else if (!items[drop][monster]) {
                                 items[drop][monster] = 'secondary-drop';
                             }
                             if (!dropRatesGlobal[monster]) {
@@ -8932,7 +9346,8 @@ let gatherChunksInfo = function(chunksIn) {
                                     calcedQuantity = dropTables[drop][item].split('@')[1] * quantity;
                                 }
                             }
-                            dropTablesGlobal[monster][item][calcedQuantity] = findFraction(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', '')), drop.includes('GeneralSeedDropTable'));
+                            let droprate = parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '') * dropTables[drop][item].split('@')[0].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1] * dropTables[drop][item].split('@')[0].split('/')[1].replaceAll('~', ''));
+                            dropTablesGlobal[monster][item][calcedQuantity] = isNaN(droprate) ? chunkInfo['drops'][monster][drop][quantity] : findFraction(droprate, drop.includes('GeneralSeedDropTable'));
                         }
                     });
                 } else if ((rules['Rare Drop'] || isNaN(parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) || (1 / (parseFloat(findFraction((parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1])) * totalBestRate).replaceAll(',', '').split('/')[1]) + parseFloat(findFraction((parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[0].replaceAll('~', '')) / parseFloat(chunkInfo['drops'][monster][drop][quantity].split('/')[1]))).replaceAll(',', '').split('/')[1]))) > (parseFloat(rareDropNum.split('/')[0].replaceAll('~', '')) / parseFloat(rareDropNum.split('/')[1]))) &&
@@ -9014,7 +9429,7 @@ let gatherChunksInfo = function(chunksIn) {
         }
     });
 
-    !intitalDataPosted && type === 'current' && postMessage(['initial-data', {items: items, objects: objects, monsters: monsters, npcs: npcs, shops: shops}]);
+    !intitalDataPosted && type === 'current' && postMessage({ type: 'initial-data', baseChunkData: {items: items, objects: objects, monsters: monsters, npcs: npcs, shops: shops} });
     intitalDataPosted = true;
     return {items: items, objects: objects, monsters: monsters, npcs: npcs, shops: shops};
 }
