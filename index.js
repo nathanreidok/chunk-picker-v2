@@ -3299,7 +3299,6 @@ let openRollQuestCanvas = async function(quest, unlockedChunks) {
     modal.generate('rollQuestModal', onMobile);
     isPreloading = true;
     const wheelCount = Math.min(unlockedChunks.length, 5)
-    console.log(quest, unlockedChunks, wheelCount, getRollQuestModalWidth(wheelCount))
     $('#rollQuestModal, .roll-quest-spinner').show();
     $('#rollQuestModal .modal-content').hide();
     $('.canvasDiv').css({'opacity': 1});
@@ -3338,7 +3337,6 @@ let openRollQuestCanvas = async function(quest, unlockedChunks) {
             elArr.push(...remainingQuestChunks.splice(0, Math.min(30 - unlockedChunks.length, remainingQuestChunks.length)))
         }
     }
-    console.log('elArr', elArr)
     let topNum;
     let xCoord;
     let yCoord;
@@ -3346,24 +3344,22 @@ let openRollQuestCanvas = async function(quest, unlockedChunks) {
     chosenFromCinematic = unlockedChunks[0];
 
     elArr = shuffle(elArr);
-    xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
-    yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
-    console.log('1', elArr[elArr.length - 1], xCoord, yCoord);
+    xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 14;
+    yCoord = 66 - (parseInt(elArr[elArr.length - 1]) % 256);
     $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
     for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
         for (let j = 0; j < elArr.length; j++) {
             let num = elArr[j];
-            xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
-            yCoord = 65 - (parseInt(elArr[j]) % 256);
+            xCoord = Math.floor(parseInt(elArr[j]) / 256) - 14;
+            yCoord = 66 - (parseInt(elArr[j]) % 256);
             $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
             if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
                 topNum = (-15.999 * ((i * elArr.length) + j)) + 'vh';
             }
         };
     };
-    xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
-    yCoord = 65 - (parseInt(elArr[0]) % 256);
-    console.log('2', elArr[0], xCoord, yCoord);
+    xCoord = Math.floor(parseInt(elArr[0]) / 256) - 14;
+    yCoord = 66 - (parseInt(elArr[0]) % 256);
     let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
     $('.roll-quest-outer').append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
     setTimeout(function() {
@@ -3389,25 +3385,22 @@ let openRollQuestCanvas = async function(quest, unlockedChunks) {
         chosenFromCinematic = unlockedChunks[k];
         elArr = shuffle(elArr);
         let topNum2;
-        xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 15;
-        yCoord = 65 - (parseInt(elArr[elArr.length - 1]) % 256);
-        console.log('3', elArr[elArr.length - 1], xCoord, yCoord);
+        xCoord = Math.floor(parseInt(elArr[elArr.length - 1]) / 256) - 14;
+        yCoord = 66 - (parseInt(elArr[elArr.length - 1]) % 256);
         $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[elArr.length - 1]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
         for (let i = 0; i < Math.ceil(numSlots / elArr.length); i++) {
             for (let j = 0; j < elArr.length; j++) {
                 let num = elArr[j];
-                xCoord = Math.floor(parseInt(elArr[j]) / 256) - 15;
-                yCoord = 65 - (parseInt(elArr[j]) % 256);
-                console.log('3.5', elArr[j], xCoord, yCoord);
+                xCoord = Math.floor(parseInt(elArr[j]) / 256) - 14;
+                yCoord = 66 - (parseInt(elArr[j]) % 256);
                 $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${num}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
                 if (num === chosenFromCinematic && i + 1 >= Math.ceil(numSlots / elArr.length)) {
                     topNum2 = (-15.998 * ((i * elArr.length) + j)) + 'vh';
                 }
             };
         };
-        xCoord = Math.floor(parseInt(elArr[0]) / 256) - 15;
-        yCoord = 65 - (parseInt(elArr[0]) % 256);     
-        console.log('4', elArr[0], xCoord, yCoord);
+        xCoord = Math.floor(parseInt(elArr[0]) / 256) - 14;
+        yCoord = 66 - (parseInt(elArr[0]) % 256);     
         let randomDuration = (3 + Math.floor(Math.random() * 6)) * 1000;
         $(`.roll-quest-outer${k}`).append(`<div class='noscroll roll-quest-inner roll-quest-${elArr[0]}'><span class='noscroll roll-quest-num'><img class='noscroll' src='${'./resources/chunk_images/row-' + yCoord + '-column-' + xCoord + '.png'}'/></span></div>`);
         setTimeout(function() {
@@ -4383,7 +4376,6 @@ let workerOnMessage = function(e) {
             workerOut = Object.keys(workersOut).filter((key) => workersOut[key] !== false).length;
         } else if (e.data.type.startsWith('rollable quest (log only): ')) {
             const quest = e.data.type.replace('rollable quest (log only): ', '');
-            console.log(quest, e.data);
 
             if (rollableQuestWorkers[quest]) {
                 rollableQuestWorkers[quest].terminate();
