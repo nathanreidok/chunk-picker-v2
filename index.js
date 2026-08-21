@@ -7634,29 +7634,6 @@ let calcRollableSlayerTaskChunks = function() {
     drawCanvas();
 }
 
-let showAllRollableSlayerTaskChunks = function() {
-    console.error('chunks', chunkInfo['chunks']);
-    const allSlayerTaskChunks = [...new Set([].concat(...Object.values(chunkInfo['codeItems']['slayerTaskChunks'])))];
-    allSlayerTaskChunks.forEach((chunkId) => {
-        recentChunks[chunkId] = chunkId;
-    });
-}
-
-let showAllUnrollableSlayerTaskChunks = function() {
-
-}
-
-let calcRollableSlayerTaskChunks = function() {
-    if (!slayerLocked) {
-        return;
-    }
-
-    const slayerChunks = chunkInfo['codeItems']['slayerTaskChunks'][slayerLocked.monster];
-    tempChunks['selected'] = [...new Set(slayerChunks)].sort().reduce((obj, chunkId, i) => ({ ...obj, [chunkId]: i+1 }), {});
-    tempSelectedChunks = Object.keys(tempChunks['selected']);
-    drawCanvas();
-}
-
 // Opens the expanded future challenges window
 let expandFutureChallenges = function(event) {
     event.stopPropagation();
